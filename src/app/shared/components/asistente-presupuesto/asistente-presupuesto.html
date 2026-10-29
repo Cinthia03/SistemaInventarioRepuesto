@@ -1,0 +1,384 @@
+<!-- BOTÓN FLOTANTE -->
+@if (!abierto) {
+  <button class="lanzador" (click)="toggle()" aria-label="Abrir asistente virtual de presupuestos" title="Asistente de presupuestos">
+    <span class="lanzador-avatar">
+      <svg viewBox="0 0 64 64" class="avatar-svg" aria-hidden="true">
+        <circle cx="32" cy="32" r="32" fill="#2c3136" />
+        <path d="M32 10c-9 0-15 6.5-15 15.5 0 4 1.2 7.6 3.3 10.6-1 .6-1.9 1.4-2.6 2.4C15.4 41 14 44.4 14 48v3c0 1.1.9 2 2 2h32c1.1 0 2-.9 2-2v-3c0-3.6-1.4-7-3.7-9.5-.7-1-1.6-1.8-2.6-2.4 2.1-3 3.3-6.6 3.3-10.6C47 16.5 41 10 32 10z" fill="#ffe0c2"/>
+        <path d="M32 8c-10.5 0-17.5 7.2-17.5 17 0 3 .6 5.7 1.7 8-.6-2.7-.3-5.6.9-8.2 1.7-3.6 5-6.3 9.4-6.9 3.6-.5 6 .8 8.6 2 2.7 1.2 5.6 2.5 9.6 1.7 1 2 1.5 4.3 1.5 6.7v-2.3c1.1-2.3 1.7-5 1.7-8C47.9 15.2 42.5 8 32 8z" fill="#3d2b1f"/>
+        <circle cx="25.5" cy="30" r="2" fill="#3d2b1f"/>
+        <circle cx="38.5" cy="30" r="2" fill="#3d2b1f"/>
+        <path d="M26 37c2 2 10 2 12 0" stroke="#8a4a3a" stroke-width="2" stroke-linecap="round" fill="none"/>
+      </svg>
+    </span>
+    <span class="lanzador-punto"></span>
+    <span class="lanzador-etiqueta">Propuestas</span>
+  </button>
+}
+
+<!-- PANEL -->
+@if (abierto) {
+  <div class="panel panel--ancho">
+
+    <div class="panel-header">
+      <div class="panel-header__izq">
+        @if (pantalla !== 'menu') {
+          <button class="btn-volver" (click)="irA(pantalla === 'detalle' ? 'propuestas' : 'menu')" aria-label="Volver">
+            <mat-icon>arrow_back</mat-icon>
+          </button>
+        }
+        <span class="panel-avatar">
+          <svg viewBox="0 0 64 64" class="avatar-svg" aria-hidden="true">
+            <circle cx="32" cy="32" r="32" fill="#ffffff33" />
+            <path d="M32 10c-9 0-15 6.5-15 15.5 0 4 1.2 7.6 3.3 10.6-1 .6-1.9 1.4-2.6 2.4C15.4 41 14 44.4 14 48v3c0 1.1.9 2 2 2h32c1.1 0 2-.9 2-2v-3c0-3.6-1.4-7-3.7-9.5-.7-1-1.6-1.8-2.6-2.4 2.1-3 3.3-6.6 3.3-10.6C47 16.5 41 10 32 10z" fill="#ffe0c2"/>
+            <path d="M32 8c-10.5 0-17.5 7.2-17.5 17 0 3 .6 5.7 1.7 8-.6-2.7-.3-5.6.9-8.2 1.7-3.6 5-6.3 9.4-6.9 3.6-.5 6 .8 8.6 2 2.7 1.2 5.6 2.5 9.6 1.7 1 2 1.5 4.3 1.5 6.7v-2.3c1.1-2.3 1.7-5 1.7-8C47.9 15.2 42.5 8 32 8z" fill="#3d2b1f"/>
+            <circle cx="25.5" cy="30" r="2" fill="#3d2b1f"/>
+            <circle cx="38.5" cy="30" r="2" fill="#3d2b1f"/>
+            <path d="M26 37c2 2 10 2 12 0" stroke="#8a4a3a" stroke-width="2" stroke-linecap="round" fill="none"/>
+          </svg>
+        </span>
+        <div class="panel-titulos">
+          <strong>{{ nombreAsistente }}</strong>
+          <span>Asistente virtual de Presupuestos</span>
+        </div>
+      </div>
+      <button class="btn-cerrar" (click)="cerrar()" aria-label="Cerrar asistente"><mat-icon>close</mat-icon></button>
+    </div>
+
+    <div class="panel-body">
+
+      @if (escenarioAplicado) {
+        <div class="aplicada">
+          <mat-icon>auto_fix_high</mat-icon>
+          <span>Propuesta aplicada: <strong>{{ escenarioAplicado }}</strong></span>
+          <button type="button" class="btn-texto" (click)="restaurar.emit(); avisoAplicado = 'Se restauraron los valores originales.'">Restaurar</button>
+        </div>
+      }
+
+      @if (avisoAplicado) {
+        <div class="burbuja burbuja--exito">{{ avisoAplicado }}</div>
+      }
+
+      @if (!hayRubros && pantalla !== 'ayuda') {
+        <div class="burbuja">
+          ¡Hola! Soy {{ nombreAsistente }} 👋 Todavía no hay rubros en el presupuesto.
+          Marca los rubros y escribe sus cantidades, y te armo varias propuestas:
+          con alzas o bajas de precios, ajustes salariales, imprevistos o según la tendencia del mercado.
+        </div>
+        <button class="opcion" (click)="irA('ayuda')">
+          <mat-icon>help_outline</mat-icon>
+          <span><strong>¿Qué puedes hacer?</strong><small>Conoce mis funciones</small></span>
+        </button>
+      } @else {
+
+        <!-- ================= MENÚ ================= -->
+        @if (pantalla === 'menu') {
+          <div class="burbuja">
+            ¡Hola! Soy {{ nombreAsistente }} 👋
+            @if (proyecto) { Estoy revisando <strong>{{ proyecto }}</strong>: }
+            {{ lineas.length }} rubro(s) por <strong>${{ base?.total | number:'1.2-2' }}</strong>.
+            Puedo proponerte varias versiones del presupuesto según lo que pueda pasar con los precios.
+          </div>
+
+          @if (masEconomica; as eco) {
+            @if (masCostosa; as cara) {
+              <div class="resumen-rapido">
+                <div>
+                  <small>Más económica</small>
+                  <strong>{{ eco.escenario.nombre }}</strong>
+                  <span>${{ eco.total | number:'1.2-2' }}</span>
+                </div>
+                <div>
+                  <small>Más costosa</small>
+                  <strong>{{ cara.escenario.nombre }}</strong>
+                  <span>${{ cara.total | number:'1.2-2' }}</span>
+                </div>
+              </div>
+            }
+          }
+
+          <div class="opciones">
+            <button class="opcion opcion--principal" (click)="irA('propuestas')">
+              <mat-icon>compare_arrows</mat-icon>
+              <span><strong>Ver propuestas</strong><small>{{ resultados.length }} versiones del presupuesto comparadas</small></span>
+            </button>
+            <button class="opcion" (click)="irA('personalizado')">
+              <mat-icon>tune</mat-icon>
+              <span><strong>Armar mi propuesta</strong><small>Define tus propias alzas, bajas e imprevistos</small></span>
+            </button>
+            <button class="opcion" (click)="irA('analisis')">
+              <mat-icon>analytics</mat-icon>
+              <span><strong>Analizar el presupuesto</strong><small>Qué rubros y costos pesan más, y recomendaciones</small></span>
+            </button>
+            <button class="opcion" (click)="irA('ayuda')">
+              <mat-icon>help_outline</mat-icon>
+              <span><strong>¿Qué puedes hacer?</strong><small>Conoce todas mis funciones</small></span>
+            </button>
+          </div>
+        }
+
+        <!-- ================= PROPUESTAS ================= -->
+        @if (pantalla === 'propuestas') {
+          <div class="burbuja">
+            Estas son las propuestas. Toca una para ver el detalle y aplicarla al presupuesto.
+          </div>
+
+          <div class="plazo">
+            <label>
+              <mat-icon>date_range</mat-icon>
+              Plazo de la obra
+              <input type="number" min="1" max="36" [ngModel]="meses" (ngModelChange)="cambiarMeses($event)" /> meses
+            </label>
+            @if (cargandoTendencia) {
+              <small>Leyendo historial de precios…</small>
+            } @else if (!hayTendencia) {
+              <small>Sin historial de precios: no se incluye la tendencia del mercado.</small>
+            }
+          </div>
+
+          <div class="lista-escenarios">
+            @for (r of resultados; track r.escenario.id) {
+              <button type="button" class="escenario" [ngClass]="'escenario--' + r.escenario.tono"
+                      [class.escenario--aplicado]="escenarioAplicado === r.escenario.nombre" (click)="verDetalle(r)">
+                <span class="escenario__cab">
+                  <mat-icon>{{ r.escenario.icono }}</mat-icon>
+                  <strong>{{ r.escenario.nombre }}</strong>
+                  @if (esPropia(r)) {
+                    <span class="escenario__quitar" role="button" title="Quitar propuesta" (click)="quitarPropia(r, $event)"><mat-icon>close</mat-icon></span>
+                  }
+                </span>
+                <span class="escenario__desc">{{ r.escenario.descripcion }}</span>
+                <span class="escenario__barra"><i [style.width.%]="ancho(r.total)"></i></span>
+                <span class="escenario__pie">
+                  <span class="escenario__total">${{ r.total | number:'1.2-2' }}</span>
+                  @if (r.escenario.id !== 'base') {
+                    <span class="dif" [class.dif--sube]="r.diferencia > 0" [class.dif--baja]="r.diferencia < 0">
+                      <mat-icon>{{ r.diferencia > 0 ? 'arrow_upward' : r.diferencia < 0 ? 'arrow_downward' : 'remove' }}</mat-icon>
+                      {{ r.diferencia > 0 ? '+' : '' }}${{ r.diferencia | number:'1.2-2' }} ({{ signo(r.diferenciaPct) }} %)
+                    </span>
+                  } @else {
+                    <span class="dif">Referencia</span>
+                  }
+                </span>
+              </button>
+            }
+          </div>
+
+          <div class="acciones-masivas">
+            <button type="button" class="btn-texto" (click)="irA('personalizado')"><mat-icon>add</mat-icon> Nueva propuesta</button>
+            <button type="button" class="btn-texto" (click)="exportarComparativo()"><mat-icon>download</mat-icon> Exportar comparativo</button>
+          </div>
+        }
+
+        <!-- ================= DETALLE ================= -->
+        @if (pantalla === 'detalle' && seleccionado; as r) {
+          <div class="detalle-cab" [ngClass]="'escenario--' + r.escenario.tono">
+            <mat-icon>{{ r.escenario.icono }}</mat-icon>
+            <div>
+              <strong>{{ r.escenario.nombre }}</strong>
+              <small>{{ variacionesTexto(r.escenario) }}</small>
+            </div>
+          </div>
+
+          <div class="cifras">
+            <div><small>Costo directo</small><strong>${{ r.directo | number:'1.2-2' }}</strong></div>
+            <div><small>Indirectos ({{ r.escenario.indirectos + r.escenario.imprevistos }} %)</small><strong>${{ r.indirecto | number:'1.2-2' }}</strong></div>
+            <div class="cifras__total"><small>Total</small><strong>${{ r.total | number:'1.2-2' }}</strong></div>
+          </div>
+
+          @if (r.escenario.id !== 'base') {
+            <div class="burbuja" [class.burbuja--alerta]="r.diferencia > 0" [class.burbuja--exito]="r.diferencia < 0">
+              @if (r.diferencia > 0) {
+                Esta propuesta <strong>encarece</strong> el presupuesto en <strong>${{ r.diferencia | number:'1.2-2' }}</strong> ({{ signo(r.diferenciaPct) }} %) frente al actual.
+              } @else if (r.diferencia < 0) {
+                Esta propuesta <strong>ahorra</strong> <strong>${{ (0 - r.diferencia) | number:'1.2-2' }}</strong> ({{ signo(r.diferenciaPct) }} %) frente al actual.
+              } @else {
+                Esta propuesta no cambia el total.
+              }
+            </div>
+          }
+
+          <h4 class="subtitulo-asis">Por sistema</h4>
+          <div class="tabla-mini">
+            @for (c of r.porCategoria; track c.categoria) {
+              <div class="tabla-mini__fila">
+                <span>{{ c.categoria }}</span>
+                <span class="num">${{ c.escenario | number:'1.2-2' }}</span>
+                <span class="num dif" [class.dif--sube]="c.escenario > c.base" [class.dif--baja]="c.escenario < c.base">
+                  {{ c.escenario - c.base > 0 ? '+' : '' }}{{ c.escenario - c.base | number:'1.2-2' }}
+                </span>
+              </div>
+            }
+          </div>
+
+          <h4 class="subtitulo-asis">Por tipo de costo (directo)</h4>
+          <div class="tabla-mini">
+            @for (c of componentes; track c.clave) {
+              <div class="tabla-mini__fila">
+                <span><mat-icon class="mini">{{ c.icono }}</mat-icon> {{ c.nombre }}</span>
+                <span class="num">${{ r.porComponente[c.clave] | number:'1.2-2' }}</span>
+                <span class="num">{{ r.escenario.variaciones[c.clave] ? signo(r.escenario.variaciones[c.clave]) + ' %' : '—' }}</span>
+              </div>
+            }
+          </div>
+
+          @if (rubrosAfectados(r).length) {
+            <h4 class="subtitulo-asis">Rubros más afectados</h4>
+            <div class="lista-simple">
+              @for (x of rubrosAfectados(r); track x.linea.key) {
+                <div class="fila-simple">
+                  <mat-icon [class.icono-alerta]="x.dif > 0" [class.icono-exito]="x.dif < 0">{{ x.dif > 0 ? 'trending_up' : 'trending_down' }}</mat-icon>
+                  <div class="fila-simple__texto">
+                    <strong>{{ x.linea.codigo }} · {{ x.linea.descripcion }}</strong>
+                    <small>${{ x.base | number:'1.2-2' }} → ${{ x.nuevo | number:'1.2-2' }} ({{ x.dif > 0 ? '+' : '' }}{{ x.dif | number:'1.2-2' }})</small>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+
+          <div class="acciones-col">
+            @if (escenarioAplicado === r.escenario.nombre) {
+              <button type="button" class="btn-primario" disabled><mat-icon>check</mat-icon> Ya está aplicada</button>
+            } @else {
+              <button type="button" class="btn-primario" (click)="aplicarResultado(r)">
+                <mat-icon>{{ r.escenario.id === 'base' ? 'restart_alt' : 'auto_fix_high' }}</mat-icon>
+                {{ r.escenario.id === 'base' ? 'Volver al presupuesto original' : 'Aplicar al presupuesto' }}
+              </button>
+            }
+            <button type="button" class="btn-texto" (click)="exportarDetalle(r)"><mat-icon>download</mat-icon> Exportar rubros de esta propuesta</button>
+          </div>
+        }
+
+        <!-- ================= PERSONALIZADO ================= -->
+        @if (pantalla === 'personalizado') {
+          <div class="burbuja">
+            Mueve los controles: negativo es una baja de precio, positivo una alza. Te muestro el total al instante.
+          </div>
+
+          <label class="campo-asis">
+            <span>Nombre de la propuesta</span>
+            <input type="text" [(ngModel)]="personal.nombre" maxlength="40" />
+          </label>
+
+          @for (c of componentes; track c.clave) {
+            <div class="deslizador">
+              <span class="deslizador__nombre"><mat-icon class="mini">{{ c.icono }}</mat-icon> {{ c.nombre }}</span>
+              <input type="range" min="-30" max="50" step="1" [(ngModel)]="personal.variaciones[c.clave]" (ngModelChange)="editarPersonal()" />
+              <span class="deslizador__valor">
+                <input type="number" step="0.5" [(ngModel)]="personal.variaciones[c.clave]" (ngModelChange)="editarPersonal()" /> %
+              </span>
+            </div>
+          }
+
+          <div class="deslizador">
+            <span class="deslizador__nombre"><mat-icon class="mini">straighten</mat-icon> Cantidades</span>
+            <input type="range" min="-20" max="30" step="1" [(ngModel)]="personal.cantidades" (ngModelChange)="editarPersonal()" />
+            <span class="deslizador__valor"><input type="number" step="0.5" [(ngModel)]="personal.cantidades" (ngModelChange)="editarPersonal()" /> %</span>
+          </div>
+          <div class="fila-2-asis">
+            <label class="campo-asis">
+              <span>Indirectos %</span>
+              <input type="number" min="0" step="0.5" [(ngModel)]="personal.indirectos" (ngModelChange)="editarPersonal()" />
+            </label>
+            <label class="campo-asis">
+              <span>Imprevistos %</span>
+              <input type="number" min="0" step="0.5" [(ngModel)]="personal.imprevistos" (ngModelChange)="editarPersonal()" />
+            </label>
+          </div>
+
+          @if (resPersonal) {
+            <div class="cifras">
+              <div><small>Directo</small><strong>${{ resPersonal.directo | number:'1.2-2' }}</strong></div>
+              <div class="cifras__total"><small>Total</small><strong>${{ resPersonal.total | number:'1.2-2' }}</strong></div>
+              <div>
+                <small>vs. actual</small>
+                <strong class="dif" [class.dif--sube]="resPersonal.diferencia > 0" [class.dif--baja]="resPersonal.diferencia < 0">
+                  {{ resPersonal.diferencia > 0 ? '+' : '' }}{{ resPersonal.diferencia | number:'1.2-2' }}
+                </strong>
+              </div>
+            </div>
+          }
+
+          <div class="acciones-col">
+            <button type="button" class="btn-primario" (click)="guardarPersonal()"><mat-icon>playlist_add</mat-icon> Agregar a las propuestas</button>
+            <div class="acciones-masivas">
+              <button type="button" class="btn-texto" (click)="aplicarPersonal()"><mat-icon>auto_fix_high</mat-icon> Aplicar directamente</button>
+              <button type="button" class="btn-texto" (click)="reiniciarPersonal()"><mat-icon>restart_alt</mat-icon> Reiniciar</button>
+            </div>
+          </div>
+        }
+
+        <!-- ================= ANÁLISIS ================= -->
+        @if (pantalla === 'analisis') {
+          <div class="burbuja">
+            Así está compuesto el costo directo del presupuesto actual (${{ base?.directo | number:'1.2-2' }}).
+          </div>
+
+          <h4 class="subtitulo-asis">Composición del costo</h4>
+          <div class="composicion">
+            @for (c of composicion; track c.clave) {
+              <div class="composicion__fila">
+                <span class="composicion__nombre"><mat-icon class="mini">{{ c.icono }}</mat-icon> {{ c.nombre }}</span>
+                <span class="composicion__pista"><i [style.width.%]="c.pct"></i></span>
+                <span class="composicion__pct">{{ c.pct | number:'1.0-1' }} %</span>
+              </div>
+            }
+          </div>
+
+          <h4 class="subtitulo-asis">Sensibilidad: si sube 1 %…</h4>
+          <div class="tabla-mini">
+            @for (s of sensibilidad; track s.nombre) {
+              <div class="tabla-mini__fila">
+                <span><mat-icon class="mini">{{ s.icono }}</mat-icon> {{ s.nombre }}</span>
+                <span class="num dif dif--sube">+${{ s.valor | number:'1.2-2' }}</span>
+              </div>
+            }
+          </div>
+
+          <h4 class="subtitulo-asis">Rubros que más pesan</h4>
+          <div class="lista-simple">
+            @for (x of rubrosPrincipales; track x.linea.key) {
+              <div class="fila-simple">
+                <mat-icon class="icono-actividad">bar_chart</mat-icon>
+                <div class="fila-simple__texto">
+                  <strong>{{ x.linea.codigo }} · {{ x.linea.descripcion }}</strong>
+                  <small>${{ x.total | number:'1.2-2' }} · {{ x.pct | number:'1.0-1' }} % del costo directo</small>
+                </div>
+              </div>
+            }
+          </div>
+
+          <h4 class="subtitulo-asis">Recomendaciones</h4>
+          <div class="lista-simple">
+            @for (rec of recomendaciones; track rec.texto) {
+              <div class="fila-simple fila-simple--rec">
+                <mat-icon class="icono-actividad">{{ rec.icono }}</mat-icon>
+                <div class="fila-simple__texto"><small>{{ rec.texto }}</small></div>
+              </div>
+            }
+          </div>
+        }
+      }
+
+      <!-- ================= AYUDA ================= -->
+      @if (pantalla === 'ayuda') {
+        <div class="burbuja">Esto es lo que puedo hacer en Presupuestos:</div>
+        <ul class="lista-ayuda">
+          <li><strong>Generar propuestas:</strong> ahorro con proveedores, alza de materiales, ajuste salarial, escenario conservador y, si hay historial, la tendencia del mercado para el plazo de la obra.</li>
+          <li><strong>Comparar:</strong> total, diferencia contra el presupuesto actual y los rubros más afectados de cada propuesta.</li>
+          <li><strong>Armar tu propuesta:</strong> variaciones de materiales, mano de obra, equipos, transporte, desperdicio en cantidades, indirectos e imprevistos.</li>
+          <li><strong>Aplicar:</strong> llevo la propuesta al presupuesto en pantalla para generar el formato o guardarlo. Puedes restaurar los valores originales cuando quieras.</li>
+          <li><strong>Analizar:</strong> composición del costo, sensibilidad a alzas de precios y recomendaciones.</li>
+        </ul>
+        <div class="burbuja burbuja--suave">
+          Los precios de cada rubro se ajustan según su APU: si un rubro es 70 % materiales, una alza del 10 % en materiales lo sube 7 %.
+          Ninguna propuesta cambia los precios del inventario ni los APU guardados.
+        </div>
+        @if (!hayRubros) {
+          <button type="button" class="btn-texto" (click)="irA('menu')"><mat-icon>arrow_back</mat-icon> Volver</button>
+        }
+      }
+    </div>
+  </div>
+}

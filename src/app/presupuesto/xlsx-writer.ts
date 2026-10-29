@@ -17,6 +17,9 @@ export interface EstiloCelda {
   v?: 'top' | 'center' | 'bottom';
   wrap?: boolean;
   numFmt?: string;          // ej. '#,##0.00', '0.00%'
+  color?: string;           // color de la letra RGB, ej. 'FFFFFF'
+  size?: number;            // tamaño de letra (por defecto 10)
+  italic?: boolean;
 }
 
 export interface CeldaXlsx {
@@ -32,6 +35,8 @@ export interface HojaXlsx {
   altos?: Record<number, number>;         // fila (1-based) -> alto
   combinadas?: string[];                  // ej. 'A1:H1'
   filasTitulo?: [number, number];         // filas que se repiten al imprimir (ej. [1, 7])
+  horizontal?: boolean;                   // imprimir en A4 horizontal
+  inmovilizarFilas?: number;              // filas fijas al desplazarse (encabezado de la tabla)
 }
 
 // ------------------------------------------------------------------
@@ -97,7 +102,11 @@ class RegistroEstilos {
     const existente = this.indiceXf.get(clave);
     if (existente !== undefined) return existente;
 
-    const fontId = e.bold ? 1 : 0;
+    const fontId = (e.color || e.size || e.italic)
+      ? this.agregar(this.fuentes,
+          `<font>${e.bold ? '<b/>' : ''}${e.italic ? '<i/>' : ''}<sz val="${e.size || 10}"/>` +
+          `${e.color ? `<color rgb="FF${e.color}"/>` : ''}<name val="Aptos"/><family val="2"/></font>`)
+      : (e.bold ? 1 : 0);
     const fillId = e.fill
       ? this.agregar(this.rellenos,
           `<fill><patternFill patternType="solid"><fgColor rgb="FF${e.fill}"/><bgColor indexed="64"/></patternFill></fill>`)
@@ -180,14 +189,16 @@ function xmlHoja(hoja: HojaXlsx, estilos: RegistroEstilos): string {
     'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
     '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' +
     `<dimension ref="A1:${ultimaCol}${Math.max(hoja.filas.length, 1)}"/>` +
-    '<sheetViews><sheetView workbookViewId="0" zoomScale="100"/></sheetViews>' +
+    (hoja.inmovilizarFilas
+      ? `<sheetViews><sheetView workbookViewId="0" zoomScale="100"><pane ySplit="${hoja.inmovilizarFilas}" topLeftCell="A${hoja.inmovilizarFilas + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
+      : '<sheetViews><sheetView workbookViewId="0" zoomScale="100"/></sheetViews>') +
     '<sheetFormatPr defaultRowHeight="13.2"/>' +
     `<cols>${cols}</cols>` +
     `<sheetData>${filasXml}</sheetData>` +
     merges +
     '<printOptions horizontalCentered="1"/>' +
     '<pageMargins left="0.5" right="0.4" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>' +
-    '<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/>' +
+    `<pageSetup paperSize="9" orientation="${hoja.horizontal ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0"/>` +
     '</worksheet>';
 }
 

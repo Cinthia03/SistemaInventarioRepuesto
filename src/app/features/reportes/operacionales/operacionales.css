@@ -1,0 +1,24 @@
+.ayuda-pestana {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 20px;
+  font-size: 12.5px;
+  color: var(--jk-suave);
+}
+
+.ayuda-pestana mat-icon { font-size: 16px; width: 16px; height: 16px; color: var(--jk-acento); }
+
+.panel { margin-bottom: 20px; }
+.panel--espaciado .barras { gap: 10px; }
+.barra-fila__label small { color: var(--jk-tenue); }
+
+.contador--alerta { background: var(--jk-alerta) !important; color: #fff !important; }
+
+.campo--corto { min-width: 110px !important; max-width: 130px; }
+
+.ordenable { cursor: pointer; user-select: none; }
+.ordenable:hover { color: var(--jk-texto); }
+.icono-orden { font-size: 14px !important; width: 14px !important; height: 14px !important; vertical-align: -2px; opacity: 0.55; }
+.tabla th.num .icono-orden { margin-left: 2px; }

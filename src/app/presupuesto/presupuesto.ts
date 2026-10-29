@@ -30,6 +30,11 @@ import {
   imprimirHojaFormato,
   redondear2,
 } from './formato-presupuesto';
+import { PaginadorComponent } from '../shared/components/paginador/paginador';
+import { Paginacion } from '../shared/components/paginador/paginacion';
+import { AsistentePresupuestoComponent } from '../shared/components/asistente-presupuesto/asistente-presupuesto';
+import { Escenario, LineaEscenario, calcularEscenario } from './escenarios';
+import { NotificacionService } from '../core/services/notificacion.service';
 
 /**
  * Un rubro dentro del presupuesto.
@@ -96,11 +101,14 @@ const hoyISO = () => {
 @Component({
   selector: 'app-presupuesto',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule],
+  imports: [CommonModule, FormsModule, MatIconModule, PaginadorComponent, AsistentePresupuestoComponent],
   templateUrl: './presupuesto.html',
   styleUrls: ['../calculo/rubros.css', './presupuesto.css'],
 })
 export class Presupuesto implements OnInit {
+  /** Paginación del historial de presupuestos guardados. */
+  readonly pagPresupuestos = new Paginacion();
+
 
   vista: VistaPresupuesto = 'nuevo';
 
@@ -119,12 +127,22 @@ export class Presupuesto implements OnInit {
   totalGeneral = 0;
 
   guardando = false;
-  mensajeGuardado = '';
+  /**
+   * Mensajes del módulo: se muestran como notificación flotante
+   * (error, advertencia o información según el texto).
+   */
+  set mensajeGuardado(texto: string) {
+    if (!texto) return;
+    if (/^Editando /.test(texto)) this.notif.info(texto);
+    else if (/^(Ocurrió un error|Stock insuficiente|No se pudo)/.test(texto)) this.notif.error(texto);
+    else this.notif.advertencia(texto);
+  }
   /** id del presupuesto que se está editando (null = presupuesto nuevo sin guardar). */
   presupuestoEditandoId: number | null = null;
   /** true cuando hay cambios que todavía no se guardaron. */
   hayCambios = false;
   /** Aviso verde que se muestra al volver al inicio después de guardar. */
+  /** Se conserva por compatibilidad: los avisos de éxito ahora son notificaciones. */
   mensajeExito = '';
 
   // ---- Stock de materiales (inventario) ----
@@ -135,6 +153,16 @@ export class Presupuesto implements OnInit {
   /** materiales que no alcanzan con las cantidades actuales */
   faltantesStock: { material: MaterialStock; requerido: number; disponible: number }[] = [];
   private itemsSinStock = new Map<string, string>();   // key del rubro -> detalle
+
+  // ---- Asistente virtual: propuestas / escenarios ----
+  /** Rubros incluidos, con sus valores base, para el asistente de propuestas. */
+  lineasAsistente: LineaEscenario[] = [];
+  /** % de indirectos base (sin la propuesta aplicada), p. ej. 20. */
+  indirectosBasePct = 20;
+  /** Nombre de la propuesta aplicada en pantalla (null = ninguna). */
+  escenarioAplicado: string | null = null;
+  /** Valores originales antes de aplicar una propuesta (para poder restaurarlos). */
+  private baseEscenario: { items: Map<string, { precioUnitario: number; cantidad: number }>; porcentajeIndirecto: number } | null = null;
 
   // ---- Rubro personalizado ----
   mostrarFormPersonalizado = false;
@@ -170,6 +198,7 @@ export class Presupuesto implements OnInit {
   private readonly presupuestosService = inject(PresupuestosService);
   private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly notif = inject(NotificacionService);
 
   ngOnInit(): void {
     this.cargarPresupuesto();
@@ -205,6 +234,8 @@ export class Presupuesto implements OnInit {
 
   cargarPresupuesto(alTerminar?: () => void): void {
     this.cargando = true;
+    this.baseEscenario = null;
+    this.escenarioAplicado = null;
     this.fuentesConError = [];
 
     // Si una categoría falla (p.ej. no existe en "categorias"), las demás igual se cargan.
@@ -395,6 +426,7 @@ export class Presupuesto implements OnInit {
 
   /** Al marcar un rubro sin cantidad se le pone 1 para que sume algo. */
   actualizarSeleccion(item: ItemPresupuesto): void {
+    this.soltarEscenario();
     if (item.seleccionado && !(item.cantidad > 0)) {
       item.cantidad = 1;
     }
@@ -403,6 +435,7 @@ export class Presupuesto implements OnInit {
 
   /** Escribir una cantidad mayor a 0 incluye el rubro automáticamente. */
   actualizarCantidad(item: ItemPresupuesto): void {
+    this.soltarEscenario();
     const cantidad = Number(item.cantidad);
     item.cantidad = isNaN(cantidad) || cantidad < 0 ? 0 : cantidad;
     if (item.cantidad > 0) item.seleccionado = true;
@@ -411,6 +444,7 @@ export class Presupuesto implements OnInit {
 
   /** Solo para rubros sin APU o personalizados. */
   actualizarPrecio(item: ItemPresupuesto): void {
+    this.soltarEscenario();
     const pu = Number(item.precioUnitario);
     item.precioUnitario = isNaN(pu) || pu < 0 ? 0 : pu;
     this.recalcularItem(item);
@@ -418,6 +452,7 @@ export class Presupuesto implements OnInit {
 
   seleccionarCategoria(categoria: GrupoCategoria, valor: boolean, event?: Event): void {
     event?.stopPropagation();
+    this.soltarEscenario();
     categoria.grupos.forEach(g => this.itemsVisibles(g).forEach(i => {
       i.seleccionado = valor;
       if (valor && !(i.cantidad > 0)) i.cantidad = 1;
@@ -445,6 +480,95 @@ export class Presupuesto implements OnInit {
     this.totalGeneral = redondear2(this.costoDirecto + this.costoIndirecto);
     this.hayCambios = true;
     this.recalcularStock();
+    this.actualizarLineasAsistente();
+  }
+
+  // ============================================================
+  // ASISTENTE VIRTUAL: PROPUESTAS DEL PRESUPUESTO
+  // Las propuestas se calculan siempre sobre los valores BASE, así aplicar
+  // una propuesta tras otra no acumula los porcentajes.
+  // ============================================================
+
+  private actualizarLineasAsistente(): void {
+    const base = this.baseEscenario;
+    this.indirectosBasePct = redondear2((base ? base.porcentajeIndirecto : Number(this.encabezado.porcentajeIndirecto) || 0) * 100);
+    const lineas: LineaEscenario[] = [];
+    this.gruposPorCategoria.forEach(cat => cat.grupos.forEach(g => g.items
+      .filter(i => i.seleccionado)
+      .forEach(i => {
+        const orig = base?.items.get(i.key);
+        const a = i.apu;
+        const comp = a ? {
+          materiales: Number(a.subtotalMateriales) || 0,
+          manoObra: Number(a.subtotalManoObra) || 0,
+          equipos: Number(a.subtotalEquipos) || 0,
+          transporte: Number(a.subtotalTransporte) || 0,
+        } : null;
+        const tieneComp = !!comp && (comp.materiales + comp.manoObra + comp.equipos + comp.transporte) > 0;
+        lineas.push({
+          key: i.key,
+          codigo: i.codigo,
+          descripcion: i.descripcion,
+          unidad: i.unidad,
+          categoria: cat.nombre,
+          cantidad: orig ? orig.cantidad : Number(i.cantidad) || 0,
+          precioUnitario: orig ? orig.precioUnitario : Number(i.precioUnitario) || 0,
+          composicion: tieneComp ? comp : null,
+        });
+      })));
+    this.lineasAsistente = lineas;
+  }
+
+  /** Aplica en pantalla la propuesta elegida en el asistente (no cambia APU ni inventario). */
+  aplicarEscenario(e: Escenario): void {
+    const lineas = this.lineasAsistente;
+    if (!lineas.length) return;
+    if (!this.baseEscenario) {
+      this.baseEscenario = {
+        items: new Map(lineas.map(l => [l.key, { precioUnitario: l.precioUnitario, cantidad: l.cantidad }])),
+        porcentajeIndirecto: Number(this.encabezado.porcentajeIndirecto) || 0,
+      };
+    }
+    const resultado = calcularEscenario(lineas, e, this.indirectosBasePct);
+    const porKey = new Map(resultado.lineas.map(l => [l.key, l]));
+    this.gruposPorCategoria.forEach(cat => cat.grupos.forEach(g => g.items.forEach(i => {
+      const r = porKey.get(i.key);
+      if (r) {
+        i.precioUnitario = r.precioUnitario;
+        i.cantidad = r.cantidad;
+      }
+    })));
+    this.encabezado.porcentajeIndirecto = ((Number(e.indirectos) || 0) + (Number(e.imprevistos) || 0)) / 100;
+    this.escenarioAplicado = e.nombre;
+    this.mensajeExito = '';
+    this.recalcularTodo();
+  }
+
+  /** Vuelve a los precios, cantidades e indirectos que había antes de aplicar la propuesta. */
+  restaurarEscenario(): void {
+    const base = this.baseEscenario;
+    if (!base) return;
+    this.gruposPorCategoria.forEach(cat => cat.grupos.forEach(g => g.items.forEach(i => {
+      const o = base.items.get(i.key);
+      if (o) {
+        i.precioUnitario = o.precioUnitario;
+        i.cantidad = o.cantidad;
+      }
+    })));
+    this.encabezado.porcentajeIndirecto = base.porcentajeIndirecto;
+    this.baseEscenario = null;
+    this.escenarioAplicado = null;
+    this.recalcularTodo();
+  }
+
+  /**
+   * Si el usuario edita a mano después de aplicar una propuesta, los valores en
+   * pantalla pasan a ser la nueva base (la propuesta queda incorporada).
+   */
+  private soltarEscenario(): void {
+    if (!this.baseEscenario) return;
+    this.baseEscenario = null;
+    this.escenarioAplicado = null;
   }
 
   /** El % de indirectos se edita como 20 (%) pero se guarda como 0.20. */
@@ -453,6 +577,7 @@ export class Presupuesto implements OnInit {
   }
   set porcentajeIndirectoUI(valor: number) {
     const v = Number(valor);
+    this.soltarEscenario();
     this.encabezado.porcentajeIndirecto = isNaN(v) || v < 0 ? 0 : v / 100;
     this.recalcularTodo();
   }
@@ -526,6 +651,7 @@ export class Presupuesto implements OnInit {
   }
 
   agregarRubroPersonalizado(): void {
+    this.soltarEscenario();
     const f = this.nuevoRubro;
     const descripcion = (f.descripcion || '').trim();
     const unidad = (f.unidad || '').trim();
@@ -777,7 +903,8 @@ export class Presupuesto implements OnInit {
     this.categoriaSeleccionada = '';
     this.vista = 'nuevo';
     this.mensajeGuardado = '';
-    this.mensajeExito = mensaje;
+    this.mensajeExito = '';
+    this.notif.exito(mensaje + ' Puedes revisarlo en "Guardados".');
     window.scrollTo?.({ top: 0, behavior: 'smooth' });
     // Recarga rubros, APU y stock ya descontado
     this.cargarPresupuesto();
@@ -1003,10 +1130,11 @@ export class Presupuesto implements OnInit {
         }
         this.refrescarStock();
         this.cargarHistorial();
+        this.notif.exito('Presupuesto eliminado. Los materiales volvieron al inventario.');
       },
       error: (err: any) => {
         console.error('Error al eliminar el presupuesto:', err);
-        alert('No se pudo eliminar el presupuesto: ' + (err?.message || err));
+        this.notif.error('No se pudo eliminar el presupuesto: ' + (err?.message || err));
         this.cdr.detectChanges();
       },
     });

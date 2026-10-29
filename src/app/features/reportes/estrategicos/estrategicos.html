@@ -1,0 +1,268 @@
+<div class="pagina">
+
+  <header class="encabezado">
+    <div class="encabezado__izq">
+      <div class="encabezado__icono"><mat-icon>insights</mat-icon></div>
+      <div>
+        <span class="miga">Reportes</span>
+        <h1>Reportes estratégicos</h1>
+        <p>Indicadores para la toma de decisiones · {{ fechaReporte | date:'dd/MM/yyyy HH:mm' }}</p>
+      </div>
+    </div>
+    <div class="encabezado__acciones">
+      <label class="periodo">
+        <mat-icon>date_range</mat-icon>
+        <select [(ngModel)]="meses" (ngModelChange)="cambiarPeriodo()" aria-label="Período">
+          @for (p of periodos; track p) { <option [ngValue]="p">Últimos {{ p }} meses</option> }
+        </select>
+      </label>
+      <button type="button" class="btn btn--fantasma" (click)="cargar()"><mat-icon>refresh</mat-icon> Actualizar</button>
+      <button type="button" class="btn btn--fantasma" [disabled]="cargando" (click)="exportar()"><mat-icon>table_view</mat-icon> Exportar Excel</button>
+      <button type="button" class="btn btn--fantasma" [disabled]="cargando" (click)="imprimir()"><mat-icon>print</mat-icon> Imprimir</button>
+    </div>
+  </header>
+
+  @if (error) {
+    <div class="mensaje mensaje--error"><mat-icon>error_outline</mat-icon> {{ error }}</div>
+  }
+
+  @if (cargando) {
+    <div class="cargando">Calculando indicadores…</div>
+  } @else {
+
+    <!-- INDICADORES CLAVE -->
+    <div class="kpis kpis--seis">
+      @for (k of kpis; track k.etiqueta) {
+        <div class="kpi" [title]="k.exacto || ''">
+          <div class="kpi__icono" [ngClass]="k.clase"><mat-icon>{{ k.icono }}</mat-icon></div>
+          <div>
+            <div class="kpi__valor">{{ k.valor }}</div>
+            <div class="kpi__label">{{ k.etiqueta }}</div>
+            @if (k.variacion !== undefined && k.variacion !== null) {
+              <span class="variacion" [class.variacion--sube]="k.variacion >= 0" [class.variacion--baja]="k.variacion < 0">
+                <mat-icon>{{ k.variacion >= 0 ? 'arrow_upward' : 'arrow_downward' }}</mat-icon>
+                {{ k.variacion >= 0 ? '+' : '' }}{{ k.variacion | number:'1.1-1' }} % vs. período anterior
+              </span>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- HALLAZGOS -->
+    <section class="panel panel--sep">
+      <div class="panel__cabecera">
+        <h2 class="panel__titulo"><mat-icon>lightbulb</mat-icon> Hallazgos y recomendaciones</h2>
+      </div>
+      <ul class="hallazgos">
+        @for (x of hallazgos; track x.texto) {
+          <li [ngClass]="'hallazgo--' + x.tono"><mat-icon>{{ x.icono }}</mat-icon><span>{{ x.texto }}</span></li>
+        }
+      </ul>
+    </section>
+
+    <div class="grilla">
+
+      <!-- PRESUPUESTADO POR MES -->
+      <section class="panel panel--ancho">
+        <div class="panel__cabecera">
+          <h2 class="panel__titulo"><mat-icon>calendar_month</mat-icon> Monto presupuestado por mes (últimos {{ meses }} meses)</h2>
+          <span class="dato-cabecera" [title]="exacto(montoPeriodo, '$ ')">Total: {{ montoPeriodo | montoCorto:'$ ' }}</span>
+        </div>
+        <div class="panel__cuerpo">
+          <div class="columnas" [style.grid-template-columns]="'repeat(' + presupuestosPorMes.length + ', 1fr)'" role="img" aria-label="Monto presupuestado por mes">
+            @for (b of presupuestosPorMes; track b.etiqueta) {
+              <div class="columna" tabindex="0">
+                <div class="columna__pista">
+                  <div class="columna__relleno" [style.height.%]="ancho(b, presupuestosPorMes)"></div>
+                </div>
+                <span class="columna__etiqueta">{{ b.etiqueta }}</span>
+                <span class="tooltip">
+                  <strong>{{ b.etiqueta }}</strong>
+                  {{ b.valor | montoCorto:'$ ' }}<br />{{ b.detalle }}
+                </span>
+              </div>
+            }
+          </div>
+        </div>
+      </section>
+
+      <!-- POR SISTEMA -->
+      <section class="panel">
+        <div class="panel__cabecera">
+          <h2 class="panel__titulo"><mat-icon>account_tree</mat-icon> Distribución del presupuesto por sistema</h2>
+        </div>
+        <div class="panel__cuerpo">
+          @if (porSistema.length === 0) {
+            <div class="vacio">Sin presupuestos en el período.</div>
+          } @else {
+            <div class="barras">
+              @for (b of porSistema; track b.etiqueta) {
+                <div class="barra-fila" [title]="b.etiqueta + ': ' + exacto(b.valor, '$ ')">
+                  <span class="barra-fila__label">{{ b.etiqueta }}</span>
+                  <span class="barra-fila__pista"><span class="barra-fila__relleno" [style.width.%]="b.pct"></span></span>
+                  <span class="barra-fila__valor">{{ b.pct | number:'1.0-1' }} % · {{ b.valor | montoCorto:'$ ' }}</span>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </section>
+
+      <!-- PROYECTOS -->
+      <section class="panel">
+        <div class="panel__cabecera">
+          <h2 class="panel__titulo"><mat-icon>emoji_events</mat-icon> Proyectos con mayor monto</h2>
+        </div>
+        @if (topProyectos.length === 0) {
+          <div class="vacio">Sin presupuestos en el período.</div>
+        } @else {
+          <ul class="ranking">
+            @for (b of topProyectos; track $index) {
+              <li [title]="exacto(b.valor, '$ ')">
+                <span class="ranking__pos">{{ $index + 1 }}</span>
+                <span class="ranking__texto"><strong>{{ b.etiqueta }}</strong><small>{{ b.detalle }}</small></span>
+                <span class="ranking__valor">{{ b.valor | montoCorto:'$ ' }}<small>{{ b.pct | number:'1.0-1' }} % del período</small></span>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <!-- ABC -->
+      <section class="panel panel--ancho">
+        <div class="panel__cabecera">
+          <h2 class="panel__titulo"><mat-icon>pie_chart</mat-icon> Análisis ABC del inventario de materiales (Pareto)</h2>
+          <span class="dato-cabecera">Top 10 = {{ concentracionTop10 | number:'1.0-1' }} % del valor</span>
+        </div>
+        <div class="panel__cuerpo">
+          <div class="abc-barra" role="img" aria-label="Participación de cada clase en el valor del inventario">
+            @for (c of abc; track c.clase) {
+              @if (c.pctValor > 0) {
+                <span [ngClass]="'abc--' + c.clase" [style.width.%]="c.pctValor" [title]="'Clase ' + c.clase + ': ' + (c.pctValor | number:'1.0-1') + ' % del valor'">{{ c.clase }}</span>
+              }
+            }
+          </div>
+          <table class="tabla tabla--abc">
+            <thead>
+              <tr><th>Clase</th><th>Criterio de gestión</th><th class="num">Ítems</th><th class="num">% ítems</th><th class="num">Valor</th><th class="num">% valor</th></tr>
+            </thead>
+            <tbody>
+              @for (c of abc; track c.clase) {
+                <tr>
+                  <td><span class="abc-letra" [ngClass]="'abc--' + c.clase">{{ c.clase }}</span></td>
+                  <td>{{ c.descripcion }}</td>
+                  <td class="num">{{ c.items }}</td>
+                  <td class="num">{{ c.pctItems | number:'1.0-1' }} %</td>
+                  <td class="num" [title]="exacto(c.valor, '$ ')">{{ c.valor | montoCorto:'$ ' }}</td>
+                  <td class="num fuerte">{{ c.pctValor | number:'1.0-1' }} %</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <p class="nota">Clase A: ítems que suman el 80 % del valor; B: el siguiente 15 %; C: el 5 % restante.</p>
+        </div>
+      </section>
+
+      <!-- CATEGORÍAS -->
+      <section class="panel">
+        <div class="panel__cabecera">
+          <h2 class="panel__titulo"><mat-icon>category</mat-icon> Valor de materiales por categoría</h2>
+        </div>
+        <div class="panel__cuerpo">
+          @if (inventarioPorCategoria.length === 0) {
+            <div class="vacio">Sin datos de materiales.</div>
+          } @else {
+            <div class="barras">
+              @for (b of inventarioPorCategoria; track b.etiqueta) {
+                <div class="barra-fila" [title]="b.etiqueta + ': ' + exacto(b.valor, '$ ') + ' · ' + b.cantidad + ' ítems'">
+                  <span class="barra-fila__label">{{ b.etiqueta }}</span>
+                  <span class="barra-fila__pista"><span class="barra-fila__relleno" [style.width.%]="ancho(b, inventarioPorCategoria)"></span></span>
+                  <span class="barra-fila__valor">{{ b.valor | montoCorto:'$ ' }}</span>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </section>
+
+      <!-- APU -->
+      <section class="panel">
+        <div class="panel__cabecera">
+          <h2 class="panel__titulo"><mat-icon>calculate</mat-icon> Costo directo promedio por rubro (APU)</h2>
+        </div>
+        <div class="panel__cuerpo">
+          <div class="barras">
+            @for (b of apuPorSistema; track b.etiqueta) {
+              <div class="barra-fila" [title]="b.detalle + ' · ' + exacto(b.valor, '$ ')">
+                <span class="barra-fila__label">{{ b.etiqueta }}</span>
+                <span class="barra-fila__pista"><span class="barra-fila__relleno barra-fila__relleno--grafito" [style.width.%]="ancho(b, apuPorSistema)"></span></span>
+                <span class="barra-fila__valor">{{ b.valor | montoCorto:'$ ' }}</span>
+              </div>
+            }
+          </div>
+          <p class="nota">{{ rubrosConApu }} rubros con APU calculado. Promedio del costo directo por unidad de rubro.</p>
+        </div>
+      </section>
+
+      <!-- DEMANDA -->
+      <section class="panel panel--ancho">
+        <div class="panel__cabecera">
+          <h2 class="panel__titulo"><mat-icon>local_shipping</mat-icon> Materiales más demandados por los presupuestos</h2>
+        </div>
+        @if (masDemandados.length === 0) {
+          <div class="vacio">Los presupuestos guardados aún no comprometen materiales.</div>
+        } @else {
+          <div class="tabla-scroll">
+            <table class="tabla">
+              <thead>
+                <tr><th class="centro">#</th><th>Material</th><th>Demanda</th><th class="col-barra">Participación</th><th class="num">Valor comprometido</th></tr>
+              </thead>
+              <tbody>
+                @for (b of masDemandados; track $index) {
+                  <tr>
+                    <td class="centro fuerte">{{ $index + 1 }}</td>
+                    <td>{{ b.etiqueta }}</td>
+                    <td class="codigo">{{ b.detalle }}</td>
+                    <td class="col-barra"><span class="barra-fila__pista"><span class="barra-fila__relleno" [style.width.%]="ancho(b, masDemandados)"></span></span></td>
+                    <td class="num fuerte" [title]="exacto(b.valor, '$ ')">{{ b.valor | montoCorto:'$ ' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <!-- TOP MATERIALES -->
+      <section class="panel panel--ancho">
+        <div class="panel__cabecera">
+          <h2 class="panel__titulo"><mat-icon>leaderboard</mat-icon> Los 10 materiales con mayor valor en inventario</h2>
+        </div>
+        @if (topMateriales.length === 0) {
+          <div class="vacio">Sin datos de materiales.</div>
+        } @else {
+          <div class="tabla-scroll">
+            <table class="tabla">
+              <thead>
+                <tr><th class="centro">#</th><th>Material</th><th>Stock × precio</th><th class="col-barra">Participación</th><th class="num">% del total</th><th class="num">Valor</th></tr>
+              </thead>
+              <tbody>
+                @for (b of topMateriales; track $index) {
+                  <tr>
+                    <td class="centro fuerte">{{ $index + 1 }}</td>
+                    <td>{{ b.etiqueta }}</td>
+                    <td class="codigo">{{ b.detalle }}</td>
+                    <td class="col-barra"><span class="barra-fila__pista"><span class="barra-fila__relleno" [style.width.%]="ancho(b, topMateriales)"></span></span></td>
+                    <td class="num">{{ b.pct | number:'1.0-1' }} %</td>
+                    <td class="num fuerte" [title]="exacto(b.valor, '$ ')">{{ b.valor | montoCorto:'$ ' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    </div>
+  }
+</div>

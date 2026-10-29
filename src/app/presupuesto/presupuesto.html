@@ -42,15 +42,6 @@
   ======================================================== -->
   <ng-container *ngIf="vista === 'nuevo'">
 
-    <!-- Aviso de guardado correcto -->
-    <div class="aviso aviso--ok" *ngIf="mensajeExito">
-      <mat-icon>check_circle</mat-icon>
-      <div class="aviso-texto">
-        <strong>{{ mensajeExito }}</strong>
-        <p>Puedes armar un nuevo presupuesto o revisarlo en "Guardados".</p>
-      </div>
-      <button type="button" class="btn-cerrar" (click)="mensajeExito = ''" aria-label="Cerrar aviso"><mat-icon>close</mat-icon></button>
-    </div>
 
     <!-- KPIs por sistema + total -->
     <div class="kpi-row" *ngIf="!cargando">
@@ -68,6 +59,16 @@
           <div class="kpi-label">Directo ${{ costoDirecto | number:'1.2-2' }} + Indirecto {{ porcentajeIndirectoUI | number:'1.0-2' }}% ${{ costoIndirecto | number:'1.2-2' }}</div>
         </div>
       </div>
+    </div>
+
+    <!-- Propuesta del asistente aplicada -->
+    <div class="aviso aviso--propuesta" *ngIf="escenarioAplicado">
+      <mat-icon>auto_fix_high</mat-icon>
+      <div class="aviso-texto">
+        <strong>Propuesta aplicada: {{ escenarioAplicado }}</strong>
+        <p>Los precios, cantidades e indirectos en pantalla incluyen esta propuesta. Genera el formato o guárdalo si te sirve.</p>
+      </div>
+      <button type="button" class="btn-secundario" (click)="restaurarEscenario()"><mat-icon>restart_alt</mat-icon> Restaurar original</button>
     </div>
 
     <!-- Datos del proyecto (cabecera del formato Excel) + acciones -->
@@ -111,9 +112,6 @@
           <button type="button" class="btn-secundario" (click)="nuevoPresupuestoEnBlanco()">
             <mat-icon>restart_alt</mat-icon> Limpiar
           </button>
-          <span class="mensaje-form" *ngIf="mensajeGuardado">
-            <mat-icon>info</mat-icon> {{ mensajeGuardado }}
-          </span>
         </div>
       </div>
     </div>
@@ -526,10 +524,6 @@
         </div>
       </div>
 
-      <div class="mensaje-barra no-print" *ngIf="mensajeGuardado && origenFormato === 'nuevo'"
-           [class.mensaje-barra--ok]="!!presupuestoEditandoId && !hayCambios">
-        <mat-icon>{{ presupuestoEditandoId && !hayCambios ? 'check_circle' : 'info' }}</mat-icon> {{ mensajeGuardado }}
-      </div>
 
       <div *ngIf="cargandoDetalle" class="cargando-wrapper">
         <p>Cargando presupuesto...</p>
@@ -648,7 +642,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let p of presupuestosGuardados" (click)="verDetalle(p.id)">
+            <tr *ngFor="let p of pagPresupuestos.aplicar(presupuestosGuardados)" (click)="verDetalle(p.id)">
               <td class="col-proyecto">{{ p.nombre }}</td>
               <td>{{ p.numero_tramite || '—' }}</td>
               <td>{{ p.fecha_presupuesto ? fechaFormato(p.fecha_presupuesto) : (p.creado_en | date:'dd/MM/yyyy') }}</td>
@@ -669,7 +663,19 @@
           </tbody>
         </table>
       </div>
+      <app-paginador *ngIf="!cargandoHistorial && presupuestosGuardados.length > 0" [p]="pagPresupuestos" [total]="presupuestosGuardados.length" etiqueta="presupuestos" />
     </div>
   </ng-container>
+
+
+  <!-- Asistente virtual: propuestas del presupuesto -->
+  <app-asistente-presupuesto
+    [hidden]="vista !== 'nuevo' || cargando"
+    [lineas]="lineasAsistente"
+    [indirectos]="indirectosBasePct"
+    [proyecto]="encabezado.proyecto"
+    [escenarioAplicado]="escenarioAplicado"
+    (aplicar)="aplicarEscenario($event)"
+    (restaurar)="restaurarEscenario()" />
 
 </div>

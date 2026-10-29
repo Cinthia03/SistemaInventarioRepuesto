@@ -1,0 +1,19 @@
+<div class="pila" aria-live="polite">
+  @if (servicio.lista().length > 1) {
+    <button type="button" class="cerrar-todas" (click)="servicio.cerrarTodas()">Cerrar todas</button>
+  }
+  @for (n of servicio.lista(); track n.id) {
+    <div [class]="'notif notif--' + n.tipo" [attr.role]="n.tipo === 'error' ? 'alert' : 'status'"
+         (mouseenter)="servicio.pausar(n.id)" (mouseleave)="servicio.reanudar(n.id)">
+      <span class="notif__icono"><mat-icon>{{ icono(n.tipo) }}</mat-icon></span>
+      <div class="notif__textos">
+        <strong>{{ n.titulo }}</strong>
+        <span>{{ n.texto }}</span>
+      </div>
+      <button type="button" class="notif__cerrar" (click)="servicio.cerrar(n.id)" aria-label="Cerrar notificación">
+        <mat-icon>close</mat-icon>
+      </button>
+      <span class="notif__progreso" [style.animation-duration.ms]="n.duracion"></span>
+    </div>
+  }
+</div>

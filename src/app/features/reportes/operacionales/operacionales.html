@@ -1,0 +1,163 @@
+<div class="pagina">
+
+  <header class="encabezado">
+    <div class="encabezado__izq">
+      <div class="encabezado__icono"><mat-icon>assignment</mat-icon></div>
+      <div>
+        <span class="miga">Reportes</span>
+        <h1>Reportes operacionales</h1>
+        <p>Existencias, reposición, materiales comprometidos y presupuestos · {{ fechaReporte | date:'dd/MM/yyyy HH:mm' }}</p>
+      </div>
+    </div>
+    <div class="encabezado__acciones">
+      <button type="button" class="btn btn--fantasma" (click)="cargar()"><mat-icon>refresh</mat-icon> Actualizar</button>
+      <button type="button" class="btn btn--fantasma" [disabled]="!filas.length" (click)="exportar()"><mat-icon>table_view</mat-icon> Exportar Excel</button>
+      <button type="button" class="btn btn--fantasma" (click)="imprimir()"><mat-icon>print</mat-icon> Imprimir</button>
+    </div>
+  </header>
+
+  @if (error) {
+    <div class="mensaje mensaje--error"><mat-icon>error_outline</mat-icon> {{ error }}</div>
+  }
+
+  <section class="panel">
+    <div class="tabs">
+      @for (p of pestanas; track p.id) {
+        <button type="button" class="tab" [class.tab--activa]="pestana === p.id" (click)="cambiar(p.id)">
+          <mat-icon>{{ p.icono }}</mat-icon> {{ p.nombre }}
+          <span class="contador" [class.contador--alerta]="p.id === 'reposicion' && contador(p.id) > 0">{{ contador(p.id) }}</span>
+        </button>
+      }
+    </div>
+    <p class="ayuda-pestana"><mat-icon>info</mat-icon> {{ infoPestana.ayuda }}</p>
+  </section>
+
+  @if (cargando) {
+    <div class="cargando">Generando reporte…</div>
+  } @else {
+
+    <!-- KPIs de la pestaña -->
+    <div class="kpis">
+      @for (k of kpis; track k.etiqueta) {
+        <div class="kpi" [title]="k.exacto || ''">
+          <div class="kpi__icono" [ngClass]="k.clase"><mat-icon>{{ k.icono }}</mat-icon></div>
+          <div><div class="kpi__valor">{{ k.valor }}</div><div class="kpi__label">{{ k.etiqueta }}</div></div>
+        </div>
+      }
+    </div>
+
+    <!-- Valor por categoría -->
+    @if (porCategoria.length > 1) {
+      <section class="panel panel--espaciado">
+        <div class="panel__cabecera">
+          <h2 class="panel__titulo"><mat-icon>category</mat-icon> Valor en bodega por categoría</h2>
+        </div>
+        <div class="panel__cuerpo barras">
+          @for (c of porCategoria; track c.etiqueta) {
+            <div class="barra-fila" [title]="c.etiqueta + ': $ ' + (c.valor | number:'1.2-2') + ' · ' + c.cantidad + ' ítems'">
+              <span class="barra-fila__label">{{ c.etiqueta }} <small>({{ c.cantidad }})</small></span>
+              <span class="barra-fila__pista"><span class="barra-fila__relleno" [style.width.%]="anchoBarra(c.valor)"></span></span>
+              <span class="barra-fila__valor">{{ c.valor | montoCorto:'$ ' }}</span>
+            </div>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- Tabla -->
+    <section class="panel">
+      <div class="filtros">
+        <div class="buscador">
+          <mat-icon>search</mat-icon>
+          <input [(ngModel)]="busqueda" (ngModelChange)="aplicarFiltros()" placeholder="Buscar código, descripción o categoría" />
+        </div>
+        @if (categorias.length) {
+          <label class="campo">
+            <span>Categoría</span>
+            <select class="control" [(ngModel)]="filtroCategoria" (ngModelChange)="aplicarFiltros()">
+              <option value="">Todas</option>
+              @for (c of categorias; track c) { <option [value]="c">{{ c }}</option> }
+            </select>
+          </label>
+        }
+        @if (tieneEstado) {
+          <label class="campo">
+            <span>Estado</span>
+            <select class="control" [(ngModel)]="filtroEstado" (ngModelChange)="aplicarFiltros()">
+              <option value="">Todos</option>
+              @if (pestana !== 'reposicion') { <option value="normal">Normal</option> }
+              <option value="bajo">Stock bajo</option>
+              <option value="agotado">Agotado</option>
+            </select>
+          </label>
+          <label class="campo campo--corto">
+            <span>Stock mínimo</span>
+            <input class="control" type="number" min="0" [(ngModel)]="stockMinimo" (change)="cambiarParametros()" />
+          </label>
+        }
+        @if (pestana === 'reposicion') {
+          <label class="campo campo--corto">
+            <span>Stock objetivo</span>
+            <input class="control" type="number" min="0" [(ngModel)]="stockObjetivo" (change)="cambiarParametros()" />
+          </label>
+        }
+        <button type="button" class="btn btn--claro" (click)="limpiar()">Limpiar</button>
+      </div>
+
+      @if (filas.length === 0) {
+        <div class="vacio">
+          <mat-icon>{{ pestana === 'reposicion' ? 'task_alt' : 'search_off' }}</mat-icon>
+          {{ pestana === 'reposicion' && !base.length ? 'No hay ítems bajo el stock mínimo. ¡Todo en orden!' : 'No hay registros con los filtros seleccionados.' }}
+        </div>
+      } @else {
+        <div class="tabla-scroll">
+          <table class="tabla">
+            <thead>
+              <tr>
+                @for (c of columnas; track c.clave) {
+                  <th [class.num]="esNumerica(c)" [class.centro]="c.tipo === 'estado'" class="ordenable" (click)="ordenarPor(c)"
+                      [attr.aria-sort]="orden.clave === c.clave ? (orden.asc ? 'ascending' : 'descending') : null">
+                    {{ c.titulo }}
+                    <mat-icon class="icono-orden">{{ orden.clave === c.clave ? (orden.asc ? 'arrow_upward' : 'arrow_downward') : 'unfold_more' }}</mat-icon>
+                  </th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (f of pag.aplicar(filas); track $index) {
+                <tr>
+                  @for (c of columnas; track c.clave) {
+                    @if (c.tipo === 'estado') {
+                      <td class="centro">
+                        @switch (f[c.clave]) {
+                          @case ('agotado') { <span class="chip chip--peligro">Agotado</span> }
+                          @case ('bajo') { <span class="chip chip--alerta">Stock bajo</span> }
+                          @default { <span class="chip chip--ok">Normal</span> }
+                        }
+                      </td>
+                    } @else {
+                      <td [class.num]="esNumerica(c)" [class.codigo]="c.clave === 'codigo'" [class.fuerte]="c.clave === 'total' || c.clave === 'costo'"
+                          [title]="titulo(c, f[c.clave])">{{ mostrar(c, f[c.clave]) }}</td>
+                    }
+                  }
+                </tr>
+              }
+            </tbody>
+            @if (hayTotales) {
+              <tfoot>
+                <tr>
+                  @for (c of columnas; track c.clave; let primero = $first) {
+                    <td [class.num]="esNumerica(c)" [title]="c.total ? titulo(c, total(c)) : ''">
+                      {{ primero ? 'Total (' + filas.length + ')' : c.total ? mostrar(c, total(c)) : '' }}
+                    </td>
+                  }
+                </tr>
+              </tfoot>
+            }
+          </table>
+        </div>
+        <app-paginador [p]="pag" [total]="filas.length" etiqueta="registros" />
+      }
+    </section>
+  }
+</div>

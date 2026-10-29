@@ -12,101 +12,216 @@
         </div>
         <div class="banner-textos">
           <h1 class="titulo">Modelos Predictivos</h1>
-          <p class="subtitulo">Proyección de stock y precios a partir del historial del inventario</p>
+          <p class="subtitulo">Consumo, agotamiento, compra sugerida y tendencia de precios a partir del historial del inventario</p>
         </div>
       </div>
 
-      <button class="btn-snapshot" [disabled]="generandoSnapshot" (click)="generarSnapshotYRecalcular()">
-        <mat-icon>cloud_sync</mat-icon>
-        {{ generandoSnapshot ? 'Registrando...' : 'Registrar punto de hoy' }}
-      </button>
+      <div class="banner-acciones">
+        <button class="btn-snapshot" [disabled]="generandoSnapshot" (click)="registrarPuntoHoy()"
+                title="Guarda el stock y precio actuales de {{ etiquetaTipo(tipoActual).toLowerCase() }}">
+          <mat-icon>add_a_photo</mat-icon>
+          {{ generandoSnapshot ? 'Registrando…' : 'Registrar punto de hoy' }}
+        </button>
+        <button class="btn-snapshot btn-snapshot--claro" [disabled]="generandoSnapshot" (click)="registrarPuntoHoy(true)"
+                title="Guarda la fotografía de hoy de materiales, equipos y mano de obra">
+          <mat-icon>cloud_sync</mat-icon> Todos los catálogos
+        </button>
+      </div>
     </div>
   </div>
 
-  <!-- SELECTOR DE CATALOGO -->
-  <div class="selector-tipo">
-    <button
-      class="chip"
-      [class.chip--activo]="tipoActual === 'materiales'"
-      (click)="cambiarTipo('materiales')"
-    >
-      <mat-icon>inventory</mat-icon> Materiales
+  <!-- SELECTOR DE CATÁLOGO + PARÁMETROS -->
+  <div class="barra-superior">
+    <div class="selector-tipo">
+      <button class="chip" [class.chip--activo]="tipoActual === 'materiales'" (click)="cambiarTipo('materiales')">
+        <mat-icon>inventory</mat-icon> Materiales
+      </button>
+      <button class="chip" [class.chip--activo]="tipoActual === 'equipos'" (click)="cambiarTipo('equipos')">
+        <mat-icon>precision_manufacturing</mat-icon> Equipos
+      </button>
+      <button class="chip" [class.chip--activo]="tipoActual === 'mano_obra'" (click)="cambiarTipo('mano_obra')">
+        <mat-icon>groups</mat-icon> Mano de Obra
+      </button>
+    </div>
+    <button type="button" class="btn-link" (click)="mostrarMetodologia = !mostrarMetodologia">
+      <mat-icon>school</mat-icon> {{ mostrarMetodologia ? 'Ocultar' : '¿Cómo funciona el modelo?' }}
     </button>
-    <button
-      class="chip"
-      [class.chip--activo]="tipoActual === 'equipos'"
-      (click)="cambiarTipo('equipos')"
-    >
-      <mat-icon>precision_manufacturing</mat-icon> Equipos
-    </button>
-    <button
-      class="chip"
-      [class.chip--activo]="tipoActual === 'mano_obra'"
-      (click)="cambiarTipo('mano_obra')"
-    >
-      <mat-icon>groups</mat-icon> Mano de Obra
-    </button>
+  </div>
+
+  <!-- METODOLOGÍA -->
+  <div class="panel metodologia" *ngIf="mostrarMetodologia">
+    <div class="panel-header">
+      <mat-icon>school</mat-icon>
+      <h3 class="panel-header__titulo">Cómo funciona el modelo</h3>
+    </div>
+    <div class="metodologia__cuerpo">
+      <div>
+        <strong>1. Historial</strong>
+        <p>Cada "fotografía" guarda el stock y el precio de cada ítem en una fecha. El estado actual del catálogo se usa como punto de hoy.</p>
+      </div>
+      <div>
+        <strong>2. Regresión lineal</strong>
+        <p>Por mínimos cuadrados se ajusta una recta stock-vs-tiempo y otra precio-vs-tiempo. La pendiente del stock es el consumo diario.</p>
+      </div>
+      <div>
+        <strong>3. Proyección</strong>
+        <p>Stock al horizonte = stock actual − consumo diario × días. Días hasta agotarse = stock actual ÷ consumo diario.</p>
+      </div>
+      <div>
+        <strong>4. Compra sugerida</strong>
+        <p>Punto de reorden = consumo × (entrega + seguridad). Compra = consumo × (entrega + seguridad + horizonte) − stock actual.</p>
+      </div>
+      <div>
+        <strong>5. Confianza</strong>
+        <p>Alta: ≥ 5 fotografías, R² ≥ 0,7 y ≥ 14 días observados. Media: ≥ 3 fotografías y R² ≥ 0,4. Baja: el resto.</p>
+      </div>
+      <div>
+        <strong>6. Riesgo</strong>
+        <p>Crítico: se agota antes de que llegue una compra. Alto: antes del doble del tiempo de entrega. Medio: dentro del horizonte. Bajo: después.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- PARÁMETROS -->
+  <div class="panel parametros">
+    <div class="parametros__campo">
+      <label>Horizonte</label>
+      <select [(ngModel)]="opciones.horizonte" (ngModelChange)="cambiarOpciones()">
+        @for (h of horizontes; track h) { <option [ngValue]="h">{{ h }} días</option> }
+      </select>
+    </div>
+    @if (manejaStock()) {
+      <div class="parametros__campo">
+        <label>Tiempo de entrega (días)</label>
+        <input type="number" min="0" [(ngModel)]="opciones.tiempoEntrega" (change)="cambiarOpciones()" />
+      </div>
+      <div class="parametros__campo">
+        <label>Stock de seguridad (días)</label>
+        <input type="number" min="0" [(ngModel)]="opciones.diasSeguridad" (change)="cambiarOpciones()" />
+      </div>
+      <div class="parametros__campo">
+        <label>Stock mínimo</label>
+        <input type="number" min="0" [(ngModel)]="opciones.stockMinimo" (change)="cambiarOpciones()" />
+      </div>
+    }
+    <button type="button" class="btn-link" (click)="restablecerOpciones()"><mat-icon>restart_alt</mat-icon> Valores por defecto</button>
   </div>
 
   <!-- KPIs -->
   <div class="kpi-row">
     <div class="kpi-item">
-      <div class="kpi-icon kpi-icon--indigo">
-        <mat-icon>analytics</mat-icon>
-      </div>
+      <div class="kpi-icon kpi-icon--indigo"><mat-icon>analytics</mat-icon></div>
       <div>
-        <div class="kpi-val">{{ totalAnalizados }}</div>
-        <div class="kpi-label">Ítems analizados</div>
+        <div class="kpi-val">{{ predicciones.length }}</div>
+        <div class="kpi-label">Ítems analizados · {{ totalConfiables }} con tendencia confiable</div>
       </div>
     </div>
-    <div class="kpi-item">
-      <div class="kpi-icon kpi-icon--red">
-        <mat-icon>report</mat-icon>
+    @if (manejaStock()) {
+      <div class="kpi-item">
+        <div class="kpi-icon kpi-icon--red"><mat-icon>report</mat-icon></div>
+        <div>
+          <div class="kpi-val">{{ totalCritico }} <small>· {{ totalAlto }} alto</small></div>
+          <div class="kpi-label">Riesgo crítico de quiebre de stock</div>
+        </div>
       </div>
-      <div>
-        <div class="kpi-val">{{ totalCritico }}</div>
-        <div class="kpi-label">Riesgo crítico de quiebre</div>
+      <div class="kpi-item">
+        <div class="kpi-icon kpi-icon--amber"><mat-icon>shopping_cart</mat-icon></div>
+        <div>
+          <div class="kpi-val">{{ totalConCompra }}</div>
+          <div class="kpi-label">Ítems a comprar · aprox. ${{ valorCompraSugerida | number:'1.0-0' }}</div>
+        </div>
       </div>
-    </div>
+    } @else {
+      <div class="kpi-item">
+        <div class="kpi-icon kpi-icon--red"><mat-icon>report</mat-icon></div>
+        <div>
+          <div class="kpi-val">{{ totalAlto }}</div>
+          <div class="kpi-label">Tarifas con alza fuerte (&gt; 15 %)</div>
+        </div>
+      </div>
+    }
     <div class="kpi-item">
       <div class="kpi-icon kpi-icon--amber">
         <mat-icon>{{ tendenciaPrecioPromedio >= 0 ? 'trending_up' : 'trending_down' }}</mat-icon>
       </div>
       <div>
-        <div class="kpi-val">{{ tendenciaPrecioPromedio | number:'1.1-1' }}%</div>
-        <div class="kpi-label">Tendencia de precio (30 días)</div>
+        <div class="kpi-val">{{ tendenciaPrecioPromedio > 0 ? '+' : '' }}{{ tendenciaPrecioPromedio | number:'1.1-1' }}%</div>
+        <div class="kpi-label">Tendencia promedio de precio ({{ opciones.horizonte }} días)</div>
       </div>
     </div>
     <div class="kpi-item">
-      <div class="kpi-icon kpi-icon--green">
-        <mat-icon>event_available</mat-icon>
-      </div>
+      <div class="kpi-icon kpi-icon--green"><mat-icon>event_available</mat-icon></div>
       <div>
-        <div class="kpi-val">{{ diasHistorialDisponibles }}</div>
-        <div class="kpi-label">Fechas con historial registrado</div>
+        <div class="kpi-val">{{ fechasHistorial }}</div>
+        <div class="kpi-label">Fechas con historial · última {{ fechaCorta(ultimaFoto) }}</div>
       </div>
     </div>
   </div>
 
-  <!-- AVISO DATOS INSUFICIENTES -->
-  <div class="aviso" *ngIf="diasHistorialDisponibles < 2">
+  <!-- AVISOS -->
+  <div class="aviso" *ngIf="!cargando && fechasHistorial < 1">
     <mat-icon>info</mat-icon>
     <div class="aviso-texto">
-      <strong>El modelo todavía no tiene suficiente historial para proyectar tendencias.</strong>
+      <strong>El modelo todavía no tiene historial guardado.</strong>
       <p>
-        Cada vez que presionas <em>"Registrar punto de hoy"</em> se guarda una fotografía del stock y los
-        precios actuales de {{ etiquetaTipo(tipoActual).toLowerCase() }}. Con al menos 2 fotografías en
-        fechas distintas, el sistema calcula una regresión lineal y proyecta 30 días hacia adelante.
-        Mientras tanto, los ítems se clasifican solo por su stock actual.
+        Presiona <em>"Registrar punto de hoy"</em> para guardar el stock y los precios actuales. Con fotografías en
+        fechas distintas (por ejemplo, una por semana) el sistema calcula el consumo y proyecta hacia adelante.
+        También puedes cargar datos de fechas pasadas desde el detalle de cada ítem.
       </p>
+    </div>
+  </div>
+  <div class="aviso aviso--alerta" *ngIf="!cargando && diasDesdeUltimaFoto !== null && diasDesdeUltimaFoto >= 7">
+    <mat-icon>schedule</mat-icon>
+    <div class="aviso-texto">
+      <strong>La última fotografía tiene {{ diasDesdeUltimaFoto }} días.</strong>
+      <p>Registra el punto de hoy para que el modelo use datos recientes. Se recomienda al menos una fotografía por semana.</p>
     </div>
   </div>
 
   <!-- TABLA DE PREDICCIONES -->
   <div class="panel tabla-panel" *ngIf="!cargando">
-    <div class="panel-header">
-      <mat-icon>table_chart</mat-icon>
-      <h3 class="panel-header__titulo">Proyección por ítem · {{ etiquetaTipo(tipoActual) }}</h3>
+    <div class="panel-header panel-header--acciones">
+      <div class="panel-header__izq">
+        <mat-icon>table_chart</mat-icon>
+        <h3 class="panel-header__titulo">Proyección por ítem · {{ etiquetaTipo(tipoActual) }}</h3>
+      </div>
+      <button type="button" class="btn-link" (click)="exportar()" [disabled]="!filtradas.length">
+        <mat-icon>download</mat-icon> Exportar CSV
+      </button>
+    </div>
+
+    <div class="filtros">
+      <div class="buscador">
+        <mat-icon>search</mat-icon>
+        <input [(ngModel)]="busqueda" (ngModelChange)="aplicarFiltros()" placeholder="Buscar código o descripción" />
+      </div>
+      <select [(ngModel)]="filtroRiesgo" (ngModelChange)="aplicarFiltros()">
+        <option value="">Todo riesgo</option>
+        <option value="critico">Crítico</option>
+        <option value="alto">Alto</option>
+        <option value="medio">Medio</option>
+        <option value="bajo">Bajo</option>
+        <option value="sin-datos">Sin datos</option>
+      </select>
+      <select [(ngModel)]="filtroConfianza" (ngModelChange)="aplicarFiltros()">
+        <option value="">Toda confianza</option>
+        <option value="alta">Alta</option>
+        <option value="media">Media</option>
+        <option value="baja">Baja</option>
+        <option value="sin-datos">Sin datos</option>
+      </select>
+      @if (categorias.length) {
+        <select [(ngModel)]="filtroCategoria" (ngModelChange)="aplicarFiltros()">
+          <option value="">Todas las categorías</option>
+          @for (c of categorias; track c) { <option [value]="c">{{ c }}</option> }
+        </select>
+      }
+      @if (manejaStock()) {
+        <label class="check-filtro">
+          <input type="checkbox" [(ngModel)]="soloCompra" (ngModelChange)="aplicarFiltros()" /> Solo con compra sugerida
+        </label>
+      }
+      <button type="button" class="btn-link" (click)="limpiarFiltros()">Limpiar</button>
     </div>
 
     <div class="tabla-scroll">
@@ -115,37 +230,50 @@
           <tr>
             <th>Código</th>
             <th>Descripción</th>
-            <th *ngIf="manejaStock()">Stock actual</th>
-            <th *ngIf="manejaStock()">Stock proyectado (30d)</th>
-            <th *ngIf="manejaStock()">Días hasta agotarse</th>
-            <th>Precio actual</th>
-            <th>Precio proyectado (30d)</th>
+            <ng-container *ngIf="manejaStock()">
+              <th class="num">Stock actual</th>
+              <th class="num">Consumo / día</th>
+              <th class="num">Stock en {{ opciones.horizonte }} d</th>
+              <th class="num">Se agota en</th>
+              <th class="num">Compra sugerida</th>
+            </ng-container>
+            <th class="num">Precio actual</th>
+            <th class="num">Precio en {{ opciones.horizonte }} d</th>
             <th>Tendencia</th>
+            <th>Confianza</th>
             <th>Riesgo</th>
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let p of predicciones" [attr.data-codigo]="p.codigo">
+          <tr *ngFor="let p of pag.aplicar(filtradas)" class="fila-clic" [class.fila-activa]="detalle?.codigo === p.codigo"
+              (click)="abrirDetalle(p)" [title]="p.observacion">
             <td class="col-codigo">{{ p.codigo }}</td>
-            <td class="col-desc">{{ p.descripcion }}</td>
-
-            <td *ngIf="manejaStock()">{{ p.stockActual != null ? (p.stockActual | number:'1.0-2') : '—' }}</td>
-            <td *ngIf="manejaStock()">{{ p.stockProyectado30 != null ? (p.stockProyectado30 | number:'1.0-2') : '—' }}</td>
-            <td *ngIf="manejaStock()">
-              <span *ngIf="p.diasHastaAgotamiento !== null">{{ p.diasHastaAgotamiento }} días</span>
-              <span *ngIf="p.diasHastaAgotamiento === null">—</span>
+            <td class="col-desc">
+              {{ p.descripcion }}
+              <small class="obs">{{ p.observacion }}</small>
             </td>
 
-            <td>$ {{ p.precioActual | number:'1.2-2' }}</td>
-            <td>$ {{ p.precioProyectado30 | number:'1.2-2' }}</td>
+            <ng-container *ngIf="manejaStock()">
+              <td class="num">{{ p.stockActual !== null ? (p.stockActual | number:'1.0-2') : '—' }} <small>{{ p.unidad }}</small></td>
+              <td class="num">{{ p.consumoDiario !== null ? (p.consumoDiario | number:'1.0-2') : '—' }}</td>
+              <td class="num">{{ p.stockProyectado !== null ? (p.stockProyectado | number:'1.0-2') : '—' }}</td>
+              <td class="num">
+                <span *ngIf="p.diasHastaAgotamiento !== null" [title]="'Fecha estimada: ' + fechaCorta(p.fechaAgotamiento)">{{ p.diasHastaAgotamiento }} días</span>
+                <span *ngIf="p.diasHastaAgotamiento === null">—</span>
+              </td>
+              <td class="num">
+                <span *ngIf="(p.cantidadSugerida ?? 0) > 0" class="compra">{{ p.cantidadSugerida | number:'1.0-0' }}</span>
+                <span *ngIf="!((p.cantidadSugerida ?? 0) > 0)">—</span>
+              </td>
+            </ng-container>
+
+            <td class="num">$ {{ p.precioActual | number:'1.2-2' }}</td>
+            <td class="num">$ {{ p.precioProyectado | number:'1.2-2' }}</td>
 
             <td>
-              <span
-                *ngIf="p.tendenciaPrecioPorcentaje !== null"
-                class="tendencia"
-                [class.tendencia--sube]="p.tendenciaPrecioPorcentaje > 0.05"
-                [class.tendencia--baja]="p.tendenciaPrecioPorcentaje < -0.05"
-              >
+              <span *ngIf="p.tendenciaPrecioPorcentaje !== null" class="tendencia"
+                    [class.tendencia--sube]="p.tendenciaPrecioPorcentaje > 0.05"
+                    [class.tendencia--baja]="p.tendenciaPrecioPorcentaje < -0.05">
                 <ng-container *ngIf="p.tendenciaPrecioPorcentaje > 0.05">▲</ng-container>
                 <ng-container *ngIf="p.tendenciaPrecioPorcentaje < -0.05">▼</ng-container>
                 {{ p.tendenciaPrecioPorcentaje | number:'1.1-1' }}%
@@ -154,32 +282,159 @@
             </td>
 
             <td>
-              <span
-                class="badge-riesgo"
-                [class.badge-riesgo--critico]="p.riesgo === 'critico'"
-                [class.badge-riesgo--alto]="p.riesgo === 'alto'"
-                [class.badge-riesgo--medio]="p.riesgo === 'medio'"
-                [class.badge-riesgo--bajo]="p.riesgo === 'bajo'"
-                [class.badge-riesgo--sindatos]="p.riesgo === 'sin-datos'"
-              >
+              <span class="confianza" [ngClass]="'confianza--' + p.confianza"
+                    [title]="p.puntosHistoricos + ' fotografía(s)' + (p.r2Stock !== null ? ' · R² stock ' + (p.r2Stock | number:'1.2-2') : '') + (p.r2Precio !== null ? ' · R² precio ' + (p.r2Precio | number:'1.2-2') : '')">
+                {{ etiquetaConfianza(p.confianza) }}
+              </span>
+            </td>
+
+            <td>
+              <span class="badge-riesgo"
+                    [class.badge-riesgo--critico]="p.riesgo === 'critico'"
+                    [class.badge-riesgo--alto]="p.riesgo === 'alto'"
+                    [class.badge-riesgo--medio]="p.riesgo === 'medio'"
+                    [class.badge-riesgo--bajo]="p.riesgo === 'bajo'"
+                    [class.badge-riesgo--sindatos]="p.riesgo === 'sin-datos'">
                 {{ etiquetaRiesgo(p.riesgo) }}
               </span>
             </td>
           </tr>
 
-          <tr *ngIf="predicciones.length === 0">
-            <td [attr.colspan]="manejaStock() ? 8 : 5" class="sin-datos-fila">
-              No hay registros en este catálogo todavía.
+          <tr *ngIf="filtradas.length === 0">
+            <td [attr.colspan]="manejaStock() ? 12 : 7" class="sin-datos-fila">
+              {{ predicciones.length ? 'No hay ítems que coincidan con los filtros.' : 'No hay registros en este catálogo todavía.' }}
             </td>
           </tr>
         </tbody>
       </table>
     </div>
+    <app-paginador [p]="pag" [total]="filtradas.length" etiqueta="ítems" />
   </div>
 
   <!-- LOADING -->
   <div *ngIf="cargando" class="loading">
-    <p>Calculando predicciones...</p>
+    <p>Calculando predicciones…</p>
   </div>
 
+  <!-- DETALLE DEL ÍTEM -->
+  @if (detalle; as d) {
+    <div class="detalle-fondo" (click)="cerrarDetalle()"></div>
+    <aside class="detalle" role="dialog" aria-label="Detalle del ítem">
+      <div class="detalle__cab">
+        <div>
+          <span class="col-codigo">{{ d.codigo }}</span>
+          <h3>{{ d.descripcion }}</h3>
+          <small>{{ d.categoria || etiquetaTipo(tipoActual) }}</small>
+        </div>
+        <button type="button" class="btn-volver btn-volver--oscuro" (click)="cerrarDetalle()" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+      </div>
+
+      <div class="detalle__cuerpo">
+        <div class="detalle__estado">
+          <span class="badge-riesgo"
+                [class.badge-riesgo--critico]="d.riesgo === 'critico'" [class.badge-riesgo--alto]="d.riesgo === 'alto'"
+                [class.badge-riesgo--medio]="d.riesgo === 'medio'" [class.badge-riesgo--bajo]="d.riesgo === 'bajo'"
+                [class.badge-riesgo--sindatos]="d.riesgo === 'sin-datos'">Riesgo {{ etiquetaRiesgo(d.riesgo) | lowercase }}</span>
+          <span class="confianza" [ngClass]="'confianza--' + d.confianza">Confianza {{ etiquetaConfianza(d.confianza) | lowercase }}</span>
+          <p>{{ d.observacion }}</p>
+        </div>
+
+        <div class="detalle__cifras">
+          @if (manejaStock()) {
+            <div><small>Stock actual</small><strong>{{ d.stockActual | number:'1.0-2' }} {{ d.unidad }}</strong></div>
+            <div><small>Consumo diario</small><strong>{{ d.consumoDiario !== null ? (d.consumoDiario | number:'1.0-2') : '—' }}</strong></div>
+            <div><small>Stock en {{ opciones.horizonte }} días</small><strong>{{ d.stockProyectado !== null ? (d.stockProyectado | number:'1.0-2') : '—' }}</strong></div>
+            <div><small>Se agota</small><strong>{{ d.diasHastaAgotamiento !== null ? d.diasHastaAgotamiento + ' días · ' + fechaCorta(d.fechaAgotamiento) : '—' }}</strong></div>
+            <div><small>Punto de reorden</small><strong>{{ d.puntoReorden !== null ? (d.puntoReorden | number:'1.0-0') : '—' }}</strong></div>
+            <div class="destacado"><small>Compra sugerida</small><strong>{{ d.cantidadSugerida !== null ? (d.cantidadSugerida | number:'1.0-0') : '—' }}</strong></div>
+          }
+          <div><small>Precio actual</small><strong>$ {{ d.precioActual | number:'1.2-2' }}</strong></div>
+          <div><small>Precio en {{ opciones.horizonte }} días</small><strong>$ {{ d.precioProyectado | number:'1.2-2' }}</strong></div>
+          <div><small>Fotografías · días</small><strong>{{ d.puntosHistoricos }} · {{ d.diasObservados }}</strong></div>
+        </div>
+
+        @if (graficoStock; as g) {
+          <h4>Stock en el tiempo</h4>
+          <ng-container *ngTemplateOutlet="graficoTpl; context: { $implicit: g }"></ng-container>
+        }
+        @if (graficoPrecio; as g) {
+          <h4>Precio en el tiempo</h4>
+          <ng-container *ngTemplateOutlet="graficoTpl; context: { $implicit: g }"></ng-container>
+        }
+        <div class="leyenda">
+          <span><i class="leyenda__real"></i> Historial</span>
+          <span><i class="leyenda__recta"></i> Recta del modelo</span>
+          <span><i class="leyenda__proy"></i> Proyección</span>
+          <span><i class="leyenda__hoy"></i> Hoy (catálogo)</span>
+        </div>
+
+        <h4>Historial guardado</h4>
+        @if (puntosGuardados.length) {
+          <table class="tabla-mini">
+            <thead><tr><th>Fecha</th>@if (manejaStock()) {<th class="num">Stock</th>}<th class="num">Precio</th><th></th></tr></thead>
+            <tbody>
+              @for (pt of puntosGuardados; track pt.fecha) {
+                <tr>
+                  <td>{{ fechaCorta(pt.fecha) }}</td>
+                  @if (manejaStock()) {<td class="num">{{ pt.stock !== null ? (pt.stock | number:'1.0-2') : '—' }}</td>}
+                  <td class="num">$ {{ pt.precio | number:'1.2-2' }}</td>
+                  <td class="num">
+                    @if (!soloLectura) {
+                      <button type="button" class="btn-mini" title="Eliminar fotografía" (click)="eliminarPunto(pt.fecha)"><mat-icon>delete</mat-icon></button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <p class="vacio">Este ítem aún no tiene fotografías guardadas.</p>
+        }
+
+        @if (!soloLectura) {
+          <h4>Agregar dato histórico</h4>
+          <p class="ayuda">Úsalo para cargar el stock y precio de una fecha pasada (kardex, facturas antiguas).</p>
+          <form class="form-punto" (ngSubmit)="guardarPuntoManual()">
+            <label>Fecha<input type="date" name="fecha" [(ngModel)]="puntoManual.fecha" /></label>
+            @if (manejaStock()) {
+              <label>Stock<input type="number" min="0" step="any" name="stock" [(ngModel)]="puntoManual.stock" /></label>
+            }
+            <label>Precio<input type="number" min="0" step="any" name="precio" [(ngModel)]="puntoManual.precio" /></label>
+            <button type="submit" class="btn-snapshot" [disabled]="guardandoPunto">
+              <mat-icon>add</mat-icon> {{ guardandoPunto ? 'Guardando…' : 'Agregar' }}
+            </button>
+          </form>
+        }
+      </div>
+    </aside>
+  }
+
+  <!-- Plantilla del gráfico -->
+  <ng-template #graficoTpl let-g>
+    <svg class="grafico" [attr.viewBox]="'0 0 ' + g.ancho + ' ' + g.alto" role="img">
+      @for (e of g.ejeY; track $index) {
+        <line class="grafico__grilla" [attr.x1]="56" [attr.x2]="g.ancho - 14" [attr.y1]="e.y" [attr.y2]="e.y" />
+        <text class="grafico__eje" x="50" [attr.y]="e.y + 4" text-anchor="end">{{ e.etiqueta }}</text>
+      }
+      @for (e of g.ejeX; track $index) {
+        <text class="grafico__eje" [attr.x]="e.x" [attr.y]="g.alto - 8" text-anchor="middle">{{ e.etiqueta }}</text>
+      }
+      @if (g.ceroY !== null) {
+        <line class="grafico__cero" [attr.x1]="56" [attr.x2]="g.ancho - 14" [attr.y1]="g.ceroY" [attr.y2]="g.ceroY" />
+      }
+      <line class="grafico__hoy" [attr.x1]="g.hoyX" [attr.x2]="g.hoyX" y1="10" [attr.y2]="g.alto - 26" />
+      @if (g.recta; as r) {
+        <line class="grafico__recta" [attr.x1]="r.x1" [attr.y1]="r.y1" [attr.x2]="r.x2" [attr.y2]="r.y2" />
+      }
+      @if (g.proyeccion; as r) {
+        <line class="grafico__proy" [attr.x1]="r.x1" [attr.y1]="r.y1" [attr.x2]="r.x2" [attr.y2]="r.y2" />
+      }
+      <path class="grafico__linea" [attr.d]="g.linea" />
+      @for (pt of g.puntos; track $index) {
+        <circle class="grafico__punto" [class.grafico__punto--hoy]="pt.esHoy" [attr.cx]="pt.cx" [attr.cy]="pt.cy" r="4.5">
+          <title>{{ fechaCorta(pt.fecha) }}: {{ pt.valor | number:'1.0-2' }}</title>
+        </circle>
+      }
+    </svg>
+  </ng-template>
 </div>
