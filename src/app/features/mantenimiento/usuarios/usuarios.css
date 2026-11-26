@@ -20,3 +20,5 @@
 }
 
 .fila--editando td { background: var(--jk-acento-suave) !important; }
+
+.control--bloqueado { background: var(--jk-fila); color: var(--jk-suave); cursor: not-allowed; }

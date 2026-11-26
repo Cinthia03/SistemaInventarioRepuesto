@@ -7,6 +7,7 @@ import { Rol, SeguridadService, Usuario } from '../../core/services/seguridad.se
 import { AuditoriaService, RegistroAuditoria } from '../../core/services/auditoria.service';
 import { PermisosService } from '../../core/services/permisos.service';
 import { esSoloLectura, rolActual, usuarioActual } from '../../core/services/rol';
+import { empresaActual } from '../../core/services/empresa';
 import { NotificacionService } from '../../core/services/notificacion.service';
 
 @Component({
@@ -26,6 +27,7 @@ export class PerfilComponent implements OnInit {
 
   readonly usuario = usuarioActual();
   readonly codigoRol = rolActual();
+  readonly empresa = empresaActual();
   readonly soloLectura = esSoloLectura();
 
   perfil: (Omit<Usuario, 'password'> & { created_at?: string }) | null = null;

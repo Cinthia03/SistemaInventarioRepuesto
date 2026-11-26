@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { from, Observable, map, switchMap, of } from 'rxjs';
 import { SupabaseService } from './supabase.service';
+import { empresaActual } from './empresa';
 
 export interface PresupuestoItemGuardado {
   categoria_clave: string;
@@ -114,7 +115,8 @@ export class PresupuestosService {
     return from(
       this.db.rpc('presupuesto_guardar', {
         p_id: id,
-        p_cabecera: cabecera,
+        // La función de la base guarda la cabecera, los rubros y el consumo con esta empresa
+        p_cabecera: { ...cabecera, empresa: empresaActual() },
         p_items: items,
         p_consumo: consumo,
       })

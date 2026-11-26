@@ -6,7 +6,7 @@
       <div>
         <span class="miga">Mantenimiento</span>
         <h1>Usuarios</h1>
-        <p>Registro y control de las cuentas que acceden al sistema</p>
+        <p>Registro y control de las cuentas que acceden al sistema · Empresa: <strong>{{ empresa }}</strong></p>
       </div>
     </div>
     <div class="encabezado__acciones">
@@ -67,6 +67,11 @@
             <span>Contraseña</span>
             <input class="control" type="password" name="password" [(ngModel)]="form.password"
                    autocomplete="new-password" [placeholder]="editandoId ? 'Dejar vacío para no cambiarla' : 'Mínimo 6 caracteres'" />
+          </label>
+          <label class="campo">
+            <span>Empresa</span>
+            <input class="control control--bloqueado" name="empresa" [value]="form.empresa || empresa" readonly
+                   title="El usuario se registra en la empresa del administrador conectado" />
           </label>
           <label class="campo">
             <span>Rol</span>

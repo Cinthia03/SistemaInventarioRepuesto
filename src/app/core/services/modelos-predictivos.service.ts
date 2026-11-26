@@ -218,7 +218,7 @@ export class ModelosPredictivosService {
     for (let i = 0; i < filas.length; i += 500) {
       const { error: e } = await this.supabaseService.supabase
         .from('historial_inventario')
-        .upsert(filas.slice(i, i + 500), { onConflict: 'tipo,codigo,fecha' });
+        .upsert(filas.slice(i, i + 500), { onConflict: 'tipo,codigo,fecha,empresa' });
       if (e) return { data: null, error: e, total: 0 };
     }
     return { data: filas, error: null, total: filas.length };
@@ -240,7 +240,7 @@ export class ModelosPredictivosService {
         .from('historial_inventario')
         .upsert(
           [{ tipo, codigo: item.codigo, descripcion: item.descripcion, categoria: item.categoria ?? null, stock, precio, fecha }],
-          { onConflict: 'tipo,codigo,fecha' }
+          { onConflict: 'tipo,codigo,fecha,empresa' }
         )
     );
   }

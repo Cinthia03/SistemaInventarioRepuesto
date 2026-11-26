@@ -6,6 +6,7 @@ import { Router } from '@angular/router'
 import { SupabaseService } from '../../core/services/supabase.service';
 import { PermisosService } from '../../core/services/permisos.service';
 import { AuditoriaService } from '../../core/services/auditoria.service';
+import { guardarEmpresa } from '../../core/services/empresa';
 import { MatButtonModule } from '@angular/material/button'
 import { MatInputModule } from '@angular/material/input'
 import { MatCardModule } from '@angular/material/card'
@@ -45,6 +46,8 @@ export class Login {
 
   async login() {
     try {
+      // Sin empresa en la sesión la consulta no se filtra: el login busca en todas las empresas.
+      guardarEmpresa(null);
       const { data } = await this.supabaseService.supabase
         .from('usuarios')
         .select('*')
@@ -59,6 +62,11 @@ export class Login {
         this.error = 'El usuario está desactivado. Comuníquese con el administrador.';
         return;
       }
+      if (!(data.empresa || '').trim()) {
+        this.error = 'El usuario no tiene una empresa asignada. Comuníquese con el administrador.';
+        return;
+      }
+      guardarEmpresa(data.empresa);
       localStorage.setItem('rol', (data.rol || '').trim().toLowerCase());
       localStorage.setItem('usuario', data.usuario);
       await this.permisos.cargar(true);

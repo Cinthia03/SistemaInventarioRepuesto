@@ -3,6 +3,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/ro
 import { filter } from 'rxjs';
 import { MatIconModule } from '@angular/material/icon';
 import { esSoloLectura, rolActual, usuarioActual } from '../../../core/services/rol';
+import { empresaActual, guardarEmpresa } from '../../../core/services/empresa';
 import { PermisosService } from '../../../core/services/permisos.service';
 import { AuditoriaService } from '../../../core/services/auditoria.service';
 import { MENU, ModuloMenu, opcionDeRuta } from '../../../core/menu/menu.config';
@@ -54,6 +55,10 @@ export class HeaderComponent {
     return rolActual();
   }
 
+  get empresa(): string {
+    return empresaActual();
+  }
+
   get inicial(): string {
     return (this.usuario || '?').charAt(0).toUpperCase();
   }
@@ -87,6 +92,7 @@ export class HeaderComponent {
     await this.auditoria.registrar('SALIDA', 'SESION', 'Cierre de sesión');
     localStorage.removeItem('rol');
     localStorage.removeItem('usuario');
+    guardarEmpresa(null);
     this.permisos.limpiar();
     this.router.navigate(['/login']);
   }

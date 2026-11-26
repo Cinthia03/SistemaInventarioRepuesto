@@ -8,6 +8,7 @@
       <h1>{{ perfil?.nombre || usuario }}</h1>
       <div class="identidad__chips">
         <span><mat-icon>person</mat-icon>{{ usuario }}</span>
+        <span><mat-icon>business</mat-icon>{{ empresa || 'Sin empresa' }}</span>
         <span><mat-icon>badge</mat-icon>{{ rol?.nombre || codigoRol || 'Sin rol' }}</span>
         <span><mat-icon>{{ soloLectura ? 'visibility' : 'edit' }}</mat-icon>{{ soloLectura ? 'Solo lectura' : 'Acceso completo' }}</span>
         @if (perfil?.created_at) {
@@ -36,6 +37,10 @@
           <label class="campo">
             <span>Nombre completo</span>
             <input class="control" name="nombre" [(ngModel)]="nombre" maxlength="120" />
+          </label>
+          <label class="campo">
+            <span>Empresa</span>
+            <input class="control" [value]="empresa" disabled />
           </label>
           <label class="campo">
             <span>Rol</span>

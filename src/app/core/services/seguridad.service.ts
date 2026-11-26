@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from './supabase.service';
+import { todasLasEmpresas } from './empresa';
 
 export interface Usuario {
   id?: number;
@@ -8,6 +9,8 @@ export interface Usuario {
   password?: string;
   rol: string;
   activo?: boolean;
+  /** Empresa a la que pertenece (la asigna sola la sesión del administrador). */
+  empresa?: string;
 }
 
 export interface Rol {
@@ -39,6 +42,7 @@ export class SeguridadService {
   private readonly db = inject(SupabaseService).supabase;
 
   // ── Usuarios ────────────────────────────────
+  // Todas las consultas a usuarios se filtran solas por la empresa de la sesión.
   listarUsuarios() {
     // La contraseña se descarta en la pantalla (no se muestra ni se reenvía)
     return this.db.from('usuarios').select('*').order('usuario');
@@ -56,8 +60,12 @@ export class SeguridadService {
     return this.db.from('usuarios').delete().eq('id', id);
   }
 
+  /**
+   * El inicio de sesión busca el usuario en TODAS las empresas, así que el nombre
+   * de usuario debe ser único en todo el sistema (no solo dentro de la empresa).
+   */
   async existeUsuario(usuario: string, excluirId?: number): Promise<boolean> {
-    let q = this.db.from('usuarios').select('id').ilike('usuario', usuario);
+    let q = todasLasEmpresas(this.db.from('usuarios').select('id').ilike('usuario', usuario));
     if (excluirId) q = q.neq('id', excluirId);
     const { data } = await q;
     return (data ?? []).length > 0;

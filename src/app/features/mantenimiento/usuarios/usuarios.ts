@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { Rol, SeguridadService, Usuario } from '../../../core/services/seguridad.service';
 import { AuditoriaService } from '../../../core/services/auditoria.service';
 import { esSoloLectura, usuarioActual } from '../../../core/services/rol';
+import { empresaActual } from '../../../core/services/empresa';
 import { PaginadorComponent } from '../../../shared/components/paginador/paginador';
 import { Paginacion } from '../../../shared/components/paginador/paginacion';
 import { NotificacionService } from '../../../core/services/notificacion.service';
@@ -43,6 +44,8 @@ export class UsuariosComponent implements OnInit {
   editandoId: number | null = null;
 
   readonly soloLectura = esSoloLectura();
+  /** Los usuarios creados aquí pertenecen a la empresa del administrador conectado. */
+  readonly empresa = empresaActual();
 
   async ngOnInit() {
     try {
@@ -55,7 +58,7 @@ export class UsuariosComponent implements OnInit {
   get filtrados(): FilaUsuario[] {
     const q = this.busqueda.trim().toLowerCase();
     return this.usuarios.filter(u => {
-      const coincide = !q || [u.usuario, u.nombre, u.rol].some(v => (v || '').toLowerCase().includes(q));
+      const coincide = !q || [u.usuario, u.nombre, u.rol, u.empresa].some(v => (v || '').toLowerCase().includes(q));
       const estado = !this.filtroEstado
         || (this.filtroEstado === 'activos' ? u.activo !== false : u.activo === false);
       return coincide && estado;
@@ -137,6 +140,7 @@ export class UsuariosComponent implements OnInit {
       }
 
       const datos: Partial<Usuario> = { usuario: f.usuario, nombre: f.nombre, rol: f.rol };
+      if (!this.editandoId) datos.empresa = this.empresa;
       if (f.password) datos.password = f.password;
       if (!this.sinColumnaActivo) datos.activo = f.activo !== false;
 
@@ -198,7 +202,7 @@ export class UsuariosComponent implements OnInit {
   }
 
   private formVacio(): Usuario {
-    return { usuario: '', nombre: '', password: '', rol: '', activo: true };
+    return { usuario: '', nombre: '', password: '', rol: '', activo: true, empresa: this.empresa };
   }
 
   private mostrar(tipo: 'ok' | 'error' | 'advertencia', texto: string) {

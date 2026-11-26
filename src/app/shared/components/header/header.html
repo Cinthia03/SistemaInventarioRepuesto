@@ -22,7 +22,7 @@
           <span class="usuario__avatar">{{ inicial }}</span>
           <span class="usuario__datos">
             <span class="usuario__nombre">{{ usuario }}</span>
-            <span class="usuario__rol">Mi perfil · {{ rol || 'sin rol' }}</span>
+            <span class="usuario__rol" [title]="empresa ? 'Empresa: ' + empresa : ''">{{ empresa || 'Mi perfil' }} · {{ rol || 'sin rol' }}</span>
           </span>
         </a>
       }
