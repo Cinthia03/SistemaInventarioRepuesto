@@ -26,10 +26,12 @@
 
   <!-- CONTENIDO -->
   <div class="inner">
-    <div class="layout-grid">
+    <div class="layout-grid" [class.layout-grid--completo]="!formAbierto">
       <!-- PANEL FORMULARIO -->
       <div class="form-panel form-panel--equipos">
-        <div class="form-panel__header">
+        <div class="form-panel__header plegable" role="button" tabindex="0" [class.plegable--abierto]="formAbierto" [attr.aria-expanded]="formAbierto"
+             [title]="formAbierto ? 'Clic para ocultar el formulario' : 'Clic para desplegar el formulario'"
+             (click)="alternarForm()" (keydown.enter)="alternarForm()">
           <mat-icon>
             {{ modoEdicion ? 'edit_note' : 'add_box' }}
           </mat-icon>
@@ -37,8 +39,10 @@
           <h3 class="form-panel__titulo">
             {{ modoEdicion ? 'Modificar Equipo' : 'Registrar Nuevo Equipo' }}
           </h3>
+          <span class="plegable__accion">{{ formAbierto ? 'Ocultar' : 'Desplegar' }}<mat-icon class="plegable__flecha">expand_more</mat-icon></span>
         </div>
 
+        @if (formAbierto) {
         <div class="form-panel__body">
           <form [formGroup]="form"
                 (ngSubmit)="guardar()">
@@ -54,6 +58,7 @@
                      matInput
                      formControlName="codigo"
                      readonly>
+              <small class="leyenda">Se genera automáticamente.</small>
             </div>
 
             <!-- DESCRIPCION -->
@@ -67,6 +72,7 @@
                      matInput
                      formControlName="descripcion"
                      placeholder="Nombre del equipo...">
+              <small class="leyenda">Nombre y características del equipo o herramienta.</small>
             </div>
 
             <!-- GRID -->
@@ -84,6 +90,7 @@
                        min="0"
                        formControlName="stock"
                        placeholder="0">
+                <small class="leyenda">Unidades disponibles para usar en obra.</small>
               </div>
 
               <!-- UNIDAD -->
@@ -97,6 +104,7 @@
                        matInput
                        formControlName="unidad"
                        placeholder="Unidad">
+                <small class="leyenda">Unidad de cobro (ej. hora, día).</small>
               </div>
             </div>
 
@@ -113,6 +121,7 @@
                      min="0"
                      formControlName="precio"
                      placeholder="0.00">
+              <small class="leyenda">Tarifa por unidad, en dólares.</small>
             </div>
 
             <!-- BOTONES -->
@@ -135,6 +144,7 @@
             </div>
           </form>
         </div>
+        }
       </div>
 
       <!-- PANEL TABLA -->

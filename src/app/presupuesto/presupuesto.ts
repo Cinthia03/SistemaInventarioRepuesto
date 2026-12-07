@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { Observable, catchError, forkJoin, of, timeout } from 'rxjs';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { Rubro, RubrosObraGrisService } from '../core/services/rubros-obra-gris.service';
 import { RubrosObraAcabadosService } from '../core/services/rubros-obra-acabados.service';
@@ -35,6 +35,9 @@ import { Paginacion } from '../shared/components/paginador/paginacion';
 import { AsistentePresupuestoComponent } from '../shared/components/asistente-presupuesto/asistente-presupuesto';
 import { Escenario, LineaEscenario, calcularEscenario } from './escenarios';
 import { NotificacionService } from '../core/services/notificacion.service';
+import { FlujoFasesComponent } from './fases/flujo-fases';
+import { FasesPresupuestoService } from '../core/services/fases-presupuesto.service';
+import { infoEstado } from './fases/fases';
 
 /**
  * Un rubro dentro del presupuesto.
@@ -101,13 +104,35 @@ const hoyISO = () => {
 @Component({
   selector: 'app-presupuesto',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, PaginadorComponent, AsistentePresupuestoComponent],
+  imports: [CommonModule, FormsModule, MatIconModule, PaginadorComponent, AsistentePresupuestoComponent, FlujoFasesComponent],
   templateUrl: './presupuesto.html',
   styleUrls: ['../calculo/rubros.css', './presupuesto.css'],
 })
 export class Presupuesto implements OnInit {
   /** Paginación del historial de presupuestos guardados. */
   readonly pagPresupuestos = new Paginacion();
+  readonly infoEstado = infoEstado;
+
+  /** Solo se edita en Elaboración lo que aún no se aprobó (o fue rechazado). */
+  esEditable(p: { estado?: string | null }): boolean {
+    return !p.estado || p.estado === 'BORRADOR' || p.estado === 'RECHAZADO';
+  }
+
+  /** Lo aprobado es un documento cerrado: solo se eliminan presupuestos en elaboración o rechazados. */
+  esEliminable(p: { estado?: string | null }): boolean {
+    return this.esEditable(p);
+  }
+
+  /** Crea una copia (nueva versión en elaboración) y la abre para ajustarla. */
+  async copiarPresupuesto(id: number, event?: Event): Promise<void> {
+    event?.stopPropagation();
+    const fila = this.presupuestosGuardados.find(x => x.id === id);
+    const nombre = fila?.nombre || this.encabezado.proyecto || 'presupuesto';
+    const r = await this.fases.copiar({ id, nombre });
+    if (r.error || !r.id) { this.notif.error(r.error || 'No se pudo crear la copia.'); return; }
+    this.notif.exito('Copia creada como nueva versión en elaboración.');
+    this.editarPresupuesto(r.id);
+  }
 
 
   vista: VistaPresupuesto = 'nuevo';
@@ -118,6 +143,11 @@ export class Presupuesto implements OnInit {
   categoriaSeleccionada = '';
   textoBusqueda = '';
   soloSeleccionados = false;
+
+  /** Con una búsqueda o un filtro activo los sistemas se muestran abiertos para ver los resultados. */
+  get filtrando(): boolean {
+    return !!this.textoBusqueda.trim() || this.soloSeleccionados || this.categoriaSeleccionada !== '';
+  }
   gruposPorCategoria: GrupoCategoria[] = [];
 
   encabezado: EncabezadoPresupuesto = this.encabezadoVacio();
@@ -199,9 +229,18 @@ export class Presupuesto implements OnInit {
   private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly notif = inject(NotificacionService);
+  private readonly fases = inject(FasesPresupuestoService);
+  private readonly route = inject(ActivatedRoute);
 
   ngOnInit(): void {
-    this.cargarPresupuesto();
+    // ?editar=ID abre directamente un presupuesto (p. ej. la copia creada en Aprobación)
+    const editar = Number(this.route.snapshot.queryParamMap.get('editar'));
+    if (editar > 0) {
+      this.router.navigate([], { queryParams: {}, replaceUrl: true });
+      this.editarPresupuesto(editar);
+    } else {
+      this.cargarPresupuesto();
+    }
   }
 
   // ============================================================
@@ -268,7 +307,7 @@ export class Presupuesto implements OnInit {
         this.gruposPorCategoria = this.categoriasDefinidas.map(def => ({
           ...def,
           grupos: this.fusionarRubros(def, fuentesPorClave[def.clave] || []),
-          expandido: def.clave !== CLAVE_PERSONALIZADOS,
+          expandido: false,   // al entrar todos los sistemas aparecen recogidos
           subtotal: 0,
         }));
 
@@ -378,9 +417,12 @@ export class Presupuesto implements OnInit {
   // ============================================================
 
   get categoriasMostradas(): GrupoCategoria[] {
-    return this.categoriaSeleccionada === ''
+    const porSistema = this.categoriaSeleccionada === ''
       ? this.gruposPorCategoria
       : this.gruposPorCategoria.filter(c => c.clave === this.categoriaSeleccionada);
+    // Con "Solo incluidos" o una búsqueda, solo se muestran los sistemas que tienen resultados
+    if (!this.textoBusqueda.trim() && !this.soloSeleccionados) return porSistema;
+    return porSistema.filter(c => this.gruposVisibles(c).length > 0);
   }
 
   itemsVisibles(grupo: GrupoSubcategoria): ItemPresupuesto[] {
@@ -436,7 +478,8 @@ export class Presupuesto implements OnInit {
   /** Escribir una cantidad mayor a 0 incluye el rubro automáticamente. */
   actualizarCantidad(item: ItemPresupuesto): void {
     this.soltarEscenario();
-    const cantidad = Number(item.cantidad);
+    // La cantidad se maneja en unidades enteras: 1, 2, 3…
+    const cantidad = Math.round(Number(item.cantidad));
     item.cantidad = isNaN(cantidad) || cantidad < 0 ? 0 : cantidad;
     if (item.cantidad > 0) item.seleccionado = true;
     this.recalcularItem(item);
@@ -656,7 +699,7 @@ export class Presupuesto implements OnInit {
     const descripcion = (f.descripcion || '').trim();
     const unidad = (f.unidad || '').trim();
     const pu = Number(f.precioUnitario);
-    const cantidad = Number(f.cantidad);
+    const cantidad = Math.round(Number(f.cantidad));   // unidades enteras
 
     if (!descripcion) { this.mensajePersonalizado = 'Escribe la descripción del rubro.'; return; }
     if (!unidad) { this.mensajePersonalizado = 'Indica la unidad (m2, ml, u, Global...).'; return; }
@@ -1117,6 +1160,11 @@ export class Presupuesto implements OnInit {
 
   eliminarPresupuesto(id: number, event?: Event): void {
     event?.stopPropagation();
+    const fila = this.presupuestosGuardados.find(x => x.id === id);
+    if (fila && !this.esEliminable(fila)) {
+      this.notif.advertencia(`No se puede eliminar: el presupuesto está "${infoEstado(fila.estado).etiqueta}" y es un documento cerrado.`);
+      return;
+    }
     if (!confirm('¿Eliminar este presupuesto guardado? Los materiales que descontó vuelven al inventario. Esta acción no se puede deshacer.')) {
       return;
     }
@@ -1148,6 +1196,13 @@ export class Presupuesto implements OnInit {
   editarPresupuesto(id: number | null, event?: Event): void {
     event?.stopPropagation();
     if (!id) return;
+    const fila = this.presupuestosGuardados.find(x => x.id === id);
+    if (fila && !this.esEditable(fila)) {
+      if (confirm(`El presupuesto está "${infoEstado(fila.estado).etiqueta}": es un documento cerrado y no se modifica.\n\n¿Crear una copia (nueva versión en elaboración) para ajustarlo?`)) {
+        this.copiarPresupuesto(id);
+      }
+      return;
+    }
     if (this.hayCambios && this.totalSeleccionados > 0 && this.presupuestoEditandoId !== id &&
         !confirm('Se perderán los cambios que no hayas guardado en el presupuesto actual. ¿Continuar?')) {
       return;

@@ -1,0 +1,198 @@
+<div class="pagina">
+
+  <header class="encabezado">
+    <div class="encabezado__izq">
+      <div class="encabezado__icono"><mat-icon>task_alt</mat-icon></div>
+      <div>
+        <span class="miga">Procesos · Presupuesto</span>
+        <h1>Aprobación de presupuestos</h1>
+        <p>Revise el presupuesto elaborado y apruébelo para iniciar la obra, o recházelo con observaciones. Lo aprobado ya no se modifica.</p>
+      </div>
+    </div>
+    <div class="encabezado__acciones">
+      <button type="button" class="btn btn--fantasma" (click)="cargar()"><mat-icon>refresh</mat-icon> Actualizar</button>
+    </div>
+  </header>
+
+  <app-flujo-fases actual="PROC_PRES_APROBACION" />
+
+  @if (error) {
+    <div class="mensaje mensaje--error"><mat-icon>error_outline</mat-icon> {{ error }}</div>
+  }
+
+  <div class="kpis">
+    <div class="kpi">
+      <div class="kpi__icono kpi__icono--info"><mat-icon>pending_actions</mat-icon></div>
+      <div><div class="kpi__valor">{{ contar('pendientes') }}</div><div class="kpi__label">Pendientes de aprobación</div></div>
+    </div>
+    <div class="kpi" [title]="exacto(montoPendiente, '$ ')">
+      <div class="kpi__icono kpi__icono--acento"><mat-icon>payments</mat-icon></div>
+      <div><div class="kpi__valor">{{ montoPendiente | montoCorto:'$ ' }}</div><div class="kpi__label">Monto por aprobar</div></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi__icono kpi__icono--peligro"><mat-icon>block</mat-icon></div>
+      <div><div class="kpi__valor">{{ contar('rechazados') }}</div><div class="kpi__label">Rechazados (por corregir)</div></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi__icono kpi__icono--ok"><mat-icon>verified</mat-icon></div>
+      <div><div class="kpi__valor">{{ contar('aprobados') }}</div><div class="kpi__label">Aprobados / en obra / cerrados</div></div>
+    </div>
+  </div>
+
+  <!-- DETALLE DEL PRESUPUESTO SELECCIONADO -->
+  @if (seleccionado; as p) {
+    <section class="panel detalle-fase">
+      <div class="panel__cabecera">
+        <h2 class="panel__titulo"><mat-icon>description</mat-icon> {{ p.nombre }}</h2>
+        <div class="cabecera-der">
+          <span class="chip" [ngClass]="infoEstado(p.estado).chip">
+            <mat-icon class="chip__icono">{{ infoEstado(p.estado).icono }}</mat-icon> {{ infoEstado(p.estado).etiqueta }}
+          </span>
+          <button type="button" class="btn-icono" title="Cerrar detalle" (click)="cerrarDetalle()"><mat-icon>close</mat-icon></button>
+        </div>
+      </div>
+      <div class="panel__cuerpo">
+        <div class="datos-fase">
+          <div><small>Trámite</small><strong>{{ p.numero_tramite || '—' }}</strong></div>
+          @if (textoVersion(p)) {
+            <div><small>Versión</small><strong>{{ textoVersion(p) }}</strong></div>
+          }
+          <div><small>Fecha</small><strong>{{ p.fecha_presupuesto | date:'dd/MM/yyyy' }}</strong></div>
+          <div><small>Área</small><strong>{{ p.area_construccion ? (p.area_construccion | number:'1.0-2') + ' m²' : '—' }}</strong></div>
+          <div [title]="exacto(p.costo_directo, '$ ')"><small>Costo directo</small><strong>{{ p.costo_directo | montoCorto:'$ ' }}</strong></div>
+          <div [title]="exacto(p.costo_indirecto, '$ ')"><small>Indirecto ({{ (p.porcentaje_indirecto || 0) * 100 | number:'1.0-2' }} %)</small><strong>{{ p.costo_indirecto | montoCorto:'$ ' }}</strong></div>
+          <div class="datos-fase__total" [title]="exacto(p.total, '$ ')"><small>Total</small><strong>{{ p.total | montoCorto:'$ ' }}</strong></div>
+          @if (costoM2(p)) {
+            <div><small>Costo por m²</small><strong>{{ costoM2(p) | montoCorto:'$ ' }}</strong></div>
+          }
+        </div>
+
+        @if (cargandoDetalle) {
+          <div class="cargando">Cargando rubros…</div>
+        } @else {
+          <h3 class="subtitulo-fase">Resumen por sistema</h3>
+          <div class="tabla-scroll">
+            <table class="tabla">
+              <thead><tr><th>Sistema</th><th class="num">Rubros</th><th class="num">Subtotal</th><th class="num">% del directo</th></tr></thead>
+              <tbody>
+                @for (r of resumen; track r.sistema) {
+                  <tr>
+                    <td class="fuerte">{{ r.sistema }}</td>
+                    <td class="num">{{ r.rubros }}</td>
+                    <td class="num" [title]="exacto(r.total, '$ ')">{{ r.total | montoCorto:'$ ' }}</td>
+                    <td class="num">{{ p.costo_directo ? (r.total / p.costo_directo * 100 | number:'1.1-1') : 0 }} %</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="4" class="vacio">El presupuesto no tiene rubros.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        @if (p.observacion_aprobacion || p.aprobado_por) {
+          <div class="mensaje" [class.mensaje--error]="p.estado === 'RECHAZADO'" [class.mensaje--ok]="p.estado !== 'RECHAZADO'">
+            <mat-icon>{{ p.estado === 'RECHAZADO' ? 'feedback' : 'verified' }}</mat-icon>
+            <span>
+              <strong>{{ p.estado === 'RECHAZADO' ? 'Rechazado' : 'Revisado' }} por {{ p.aprobado_por || '—' }}</strong>
+              {{ p.fecha_aprobacion ? '· ' + (p.fecha_aprobacion | date:'dd/MM/yyyy HH:mm') : '' }}
+              @if (p.observacion_aprobacion) { <br />{{ p.observacion_aprobacion }} }
+            </span>
+          </div>
+        }
+
+        @if (puedeDecidir) {
+          <label class="campo campo--decision">
+            <span>Observaciones</span>
+            <textarea class="control" rows="3" [(ngModel)]="observacion"
+                      placeholder="ej. Aprobado según cotización del cliente / Revisar cantidades de hormigón"></textarea>
+            <small class="leyenda">Opcional al aprobar. Obligatorio al rechazar: explique qué se debe corregir.</small>
+          </label>
+          <div class="acciones-fase">
+            <button type="button" class="btn btn--peligro" [disabled]="procesando || p.estado === 'RECHAZADO'" (click)="rechazar()">
+              <mat-icon>block</mat-icon> Rechazar
+            </button>
+            <button type="button" class="btn btn--primario" [disabled]="procesando || cargandoDetalle" (click)="aprobar()">
+              <mat-icon>task_alt</mat-icon> {{ procesando ? 'Procesando…' : 'Aprobar presupuesto' }}
+            </button>
+          </div>
+          @if (p.estado === 'RECHAZADO') {
+            <p class="nota-fase"><mat-icon>info</mat-icon> Está rechazado: corríjalo en Elaboración y guárdelo; volverá a quedar pendiente. También puede aprobarlo directamente.</p>
+          }
+        }
+        @if (puedeCopiar) {
+          <p class="nota-fase"><mat-icon>lock</mat-icon> Presupuesto aprobado: es un documento cerrado y ya no se modifica.
+            Para ajustarlo cree una copia; quedará como una nueva versión en elaboración.</p>
+          <div class="acciones-fase">
+            <button type="button" class="btn btn--acento" [disabled]="procesando" (click)="copiar()">
+              <mat-icon>content_copy</mat-icon> {{ procesando ? 'Creando copia…' : 'Crear copia para ajustar' }}
+            </button>
+          </div>
+        }
+      </div>
+    </section>
+  }
+
+  <!-- LISTADO -->
+  <section class="panel">
+    <div class="tabs">
+      <button type="button" class="tab" [class.tab--activa]="pestana === 'pendientes'" (click)="cambiarPestana('pendientes')">
+        <mat-icon>pending_actions</mat-icon> Pendientes <span class="contador">{{ contar('pendientes') }}</span>
+      </button>
+      <button type="button" class="tab" [class.tab--activa]="pestana === 'rechazados'" (click)="cambiarPestana('rechazados')">
+        <mat-icon>block</mat-icon> Rechazados <span class="contador">{{ contar('rechazados') }}</span>
+      </button>
+      <button type="button" class="tab" [class.tab--activa]="pestana === 'aprobados'" (click)="cambiarPestana('aprobados')">
+        <mat-icon>verified</mat-icon> Aprobados <span class="contador">{{ contar('aprobados') }}</span>
+      </button>
+      <button type="button" class="tab" [class.tab--activa]="pestana === 'todos'" (click)="cambiarPestana('todos')">
+        <mat-icon>list</mat-icon> Todos <span class="contador">{{ contar('todos') }}</span>
+      </button>
+    </div>
+    <div class="filtros">
+      <div class="buscador">
+        <mat-icon>search</mat-icon>
+        <input [(ngModel)]="busqueda" (input)="pag.reiniciar()" placeholder="Buscar por proyecto o número de trámite" />
+      </div>
+    </div>
+
+    @if (cargando) {
+      <div class="cargando">Cargando presupuestos…</div>
+    } @else {
+      <div class="tabla-scroll">
+        <table class="tabla">
+          <thead>
+            <tr><th>Proyecto</th><th>Fecha</th><th class="num">Área</th><th class="num">Total</th><th class="centro">Estado</th><th class="acciones"></th></tr>
+          </thead>
+          <tbody>
+            @for (p of pag.aplicar(filtrados); track p.id) {
+              <tr [class.fila--seleccionada]="seleccionado?.id === p.id">
+                <td>
+                  <div class="fuerte">{{ p.nombre }}</div>
+                  <div class="sub">{{ p.numero_tramite ? 'Trámite ' + p.numero_tramite : 'Sin trámite' }}{{ textoVersion(p) ? ' · ' + textoVersion(p) : '' }}</div>
+                </td>
+                <td>{{ p.fecha_presupuesto | date:'dd/MM/yyyy' }}</td>
+                <td class="num">{{ p.area_construccion ? (p.area_construccion | number:'1.0-2') + ' m²' : '—' }}</td>
+                <td class="num fuerte" [title]="exacto(p.total, '$ ')">{{ p.total | montoCorto:'$ ' }}</td>
+                <td class="centro">
+                  <span class="chip" [ngClass]="infoEstado(p.estado).chip">{{ infoEstado(p.estado).etiqueta }}</span>
+                </td>
+                <td class="acciones">
+                  <button type="button" class="btn btn--claro btn--chico" (click)="ver(p)">
+                    <mat-icon>{{ p.estado === 'BORRADOR' ? 'rate_review' : 'visibility' }}</mat-icon>
+                    {{ p.estado === 'BORRADOR' ? 'Revisar' : 'Ver' }}
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6" class="vacio">
+                {{ pestana === 'pendientes' ? 'No hay presupuestos pendientes de aprobación.' : 'No hay presupuestos en esta lista.' }}
+              </td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-paginador [p]="pag" [total]="filtrados.length" etiqueta="presupuestos" />
+    }
+  </section>
+</div>

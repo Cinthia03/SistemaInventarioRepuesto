@@ -89,19 +89,23 @@
       <select [(ngModel)]="opciones.horizonte" (ngModelChange)="cambiarOpciones()">
         @for (h of horizontes; track h) { <option [ngValue]="h">{{ h }} días</option> }
       </select>
+      <small class="leyenda">Días hacia adelante que se proyectan.</small>
     </div>
     @if (manejaStock()) {
       <div class="parametros__campo">
         <label>Tiempo de entrega (días)</label>
         <input type="number" min="0" [(ngModel)]="opciones.tiempoEntrega" (change)="cambiarOpciones()" />
+        <small class="leyenda">Días que tarda el proveedor en entregar.</small>
       </div>
       <div class="parametros__campo">
         <label>Stock de seguridad (días)</label>
         <input type="number" min="0" [(ngModel)]="opciones.diasSeguridad" (change)="cambiarOpciones()" />
+        <small class="leyenda">Días de consumo extra como reserva.</small>
       </div>
       <div class="parametros__campo">
         <label>Stock mínimo</label>
         <input type="number" min="0" [(ngModel)]="opciones.stockMinimo" (change)="cambiarOpciones()" />
+        <small class="leyenda">Por debajo de esta cantidad se alerta.</small>
       </div>
     }
     <button type="button" class="btn-link" (click)="restablecerOpciones()"><mat-icon>restart_alt</mat-icon> Valores por defecto</button>
@@ -392,18 +396,28 @@
         }
 
         @if (!soloLectura) {
-          <h4>Agregar dato histórico</h4>
+          <h4 class="plegable plegable--titulo" role="button" tabindex="0" [class.plegable--abierto]="puntoAbierto" [attr.aria-expanded]="puntoAbierto"
+             [title]="puntoAbierto ? 'Clic para ocultar el formulario' : 'Clic para desplegar el formulario'"
+             (click)="puntoAbierto = !puntoAbierto" (keydown.enter)="puntoAbierto = !puntoAbierto">
+            <mat-icon>add_chart</mat-icon> Agregar dato histórico
+            <span class="plegable__accion">{{ puntoAbierto ? 'Ocultar' : 'Desplegar' }}<mat-icon class="plegable__flecha">expand_more</mat-icon></span>
+          </h4>
+          @if (puntoAbierto) {
           <p class="ayuda">Úsalo para cargar el stock y precio de una fecha pasada (kardex, facturas antiguas).</p>
           <form class="form-punto" (ngSubmit)="guardarPuntoManual()">
-            <label>Fecha<input type="date" name="fecha" [(ngModel)]="puntoManual.fecha" /></label>
+            <label>Fecha<input type="date" name="fecha" [(ngModel)]="puntoManual.fecha" />
+            <small class="leyenda">Fecha del dato.</small></label>
             @if (manejaStock()) {
-              <label>Stock<input type="number" min="0" step="any" name="stock" [(ngModel)]="puntoManual.stock" /></label>
+              <label>Stock<input type="number" min="0" step="any" name="stock" [(ngModel)]="puntoManual.stock" />
+              <small class="leyenda">Stock en esa fecha.</small></label>
             }
-            <label>Precio<input type="number" min="0" step="any" name="precio" [(ngModel)]="puntoManual.precio" /></label>
+            <label>Precio<input type="number" min="0" step="any" name="precio" [(ngModel)]="puntoManual.precio" />
+            <small class="leyenda">Precio en esa fecha.</small></label>
             <button type="submit" class="btn-snapshot" [disabled]="guardandoPunto">
               <mat-icon>add</mat-icon> {{ guardandoPunto ? 'Guardando…' : 'Agregar' }}
             </button>
           </form>
+          }
         }
       </div>
     </aside>

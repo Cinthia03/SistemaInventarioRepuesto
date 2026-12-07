@@ -12,11 +12,6 @@
           <p class="subtitulo">Control integral de recursos de construcción</p>
         </div>
       </div>
-      
-      <div class="header-fecha">
-        <mat-icon>calendar_today</mat-icon>
-        <span>Actualizado: {{ fechaActual | date:'dd MMMM yyyy · HH:mm' }}</span>
-      </div>
     </div>
   </div>
 
@@ -54,8 +49,8 @@
         <mat-icon>update</mat-icon>
       </div>
       <div>
-        <div class="kpi-val">{{ actualizadosHoy }}</div>
-        <div class="kpi-label">Actualizados hoy</div>
+        <div class="kpi-val">{{ movimientosSemana }}</div>
+        <div class="kpi-label">Movimientos en los últimos {{ diasActividad }} días</div>
       </div>
     </div>
   </div>
@@ -93,12 +88,12 @@
       </div>
       <div class="card-stats">
         <div class="card-stat">
-          <span class="card-stat__val">$ {{ valorTotalMateriales | number:'1.2-2' }}</span>
-          <span class="card-stat__label">Valor total</span>
+          <span class="card-stat__val" [title]="'Valor exacto: ' + exacto(valorTotalMateriales, '$ ')">{{ valorTotalMateriales | montoCorto:'$ ' }}</span>
+          <span class="card-stat__label">Valor total (aprox.)</span>
         </div>
         <div class="card-stat">
-          <span class="card-stat__val">{{ stockBajoMateriales }}</span>
-          <span class="card-stat__label">Stock bajo</span>
+          <span class="card-stat__val">{{ categoriasMateriales }}</span>
+          <span class="card-stat__label">Categorías</span>
         </div>
       </div>
       <div class="card-footer">
@@ -195,49 +190,6 @@
       </div>
     </div>
 
-    <!-- MODELOS PREDICTIVOS -->
-    <div class="card predictivo" *ngIf="puedePredictivo" (click)="abrirModelosPredictivos()">
-      <div class="card-header">
-        <div class="card-header__left">
-          <div class="card-header__icono">
-            <mat-icon>insights</mat-icon>
-          </div>
-          <h2 class="card-header__titulo">Modelos Predictivos</h2>
-        </div>
-        <div class="card-header__contador">
-          <span class="card-header__numero">{{ itemsStockBajo }}</span>
-          <span class="card-header__label">en riesgo</span>
-        </div>
-      </div>
-      <div class="card-body">
-        <p class="card-body__desc">
-          Proyecta el agotamiento de stock y la tendencia de precios a partir del historial del inventario.
-        </p>
-        <div>
-          <div class="stock-bar-labels">
-            <span>Cobertura del modelo</span>
-            <span>{{ porcentajeOptimo }}%</span>
-          </div>
-          <div class="stock-bar-track">
-            <div class="stock-bar-fill" [style.width]="porcentajeOptimo + '%'"></div>
-          </div>
-        </div>
-      </div>
-      <div class="card-stats">
-        <div class="card-stat">
-          <span class="card-stat__val">Materiales · Equipos</span>
-          <span class="card-stat__label">Catálogos analizados</span>
-        </div>
-        <div class="card-stat">
-          <span class="card-stat__val">30 días</span>
-          <span class="card-stat__label">Horizonte de proyección</span>
-        </div>
-      </div>
-      <div class="card-footer">
-        <span>Ver módulo</span>
-        <mat-icon>arrow_forward</mat-icon>
-      </div>
-    </div>
   </div>
 
   <!-- LOADING -->
@@ -271,13 +223,25 @@
             [class.actividad-dot--m]="act.modulo === 'materiales'"
             [class.actividad-dot--n]="act.modulo === 'mano'"
             [class.actividad-dot--e]="act.modulo === 'equipos'"
+            [class.actividad-dot--p]="act.modulo === 'presupuesto'"
           ></div>
           <div class="actividad-texto">
             <strong>{{ act.nombre }}</strong>
-            <span>{{ act.accion }} · {{ act.moduloLabel }}</span>
+            <span>{{ act.accion }} · {{ act.moduloLabel }}{{ act.usuario ? ' · ' + act.usuario : '' }}</span>
           </div>
-          <div class="actividad-tiempo">{{ act.tiempo }}</div>
+          <div class="actividad-tiempo" [title]="act.fecha | date:'dd/MM/yyyy HH:mm'">{{ act.tiempo }}</div>
         </div>
+
+        <div class="panel-vacio" *ngIf="!cargando && actividadReciente.length === 0">
+          <mat-icon>{{ sinBitacora ? 'info' : 'event_available' }}</mat-icon>
+          <strong>{{ sinBitacora ? 'No se pudo leer la bitácora de movimientos' : 'No hay actividad reciente' }}</strong>
+          <span>{{ sinBitacora
+            ? 'Ejecute sql/MENU_ROLES_PERMISOS.sql en Supabase para crear la tabla auditoria.'
+            : 'No se registraron movimientos de inventario en los últimos ' + diasActividad + ' días.' }}</span>
+        </div>
+      </div>
+      <div class="panel-pie" *ngIf="ultimaLectura">
+        <span class="en-vivo"></span> En tiempo real · última lectura {{ ultimaLectura | date:'HH:mm:ss' }}
       </div>
     </div>
 
@@ -306,7 +270,7 @@
           </div>
           <div class="alerta-info">
             <strong>{{ alerta.nombre }}</strong>
-            <span>{{ alerta.modulo }} · Stock actual: {{ alerta.stock }}</span>
+            <span>{{ alerta.codigo }} · Stock actual: {{ alerta.stock | number:'1.0-2' }} {{ alerta.unidad }}</span>
           </div>
           <span class="alerta-badge"
             [class.alerta-badge--critico]="alerta.nivel === 'critico'"
@@ -315,6 +279,15 @@
             {{ alerta.nivel === 'critico' ? 'Crítico' : 'Bajo' }}
           </span>
         </div>
+
+        <div class="panel-vacio panel-vacio--ok" *ngIf="!cargando && alertasStock.length === 0">
+          <mat-icon>verified</mat-icon>
+          <strong>No hay alertas de stock bajo</strong>
+          <span>Todos los materiales tienen {{ stockMinimo }} unidades o más en bodega.</span>
+        </div>
+      </div>
+      <div class="panel-pie" *ngIf="ultimaLectura">
+        <span class="en-vivo"></span> En tiempo real · se alerta cuando el stock baja de {{ stockMinimo }}
       </div>
     </div>
   </div>

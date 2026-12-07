@@ -86,6 +86,31 @@ const rutasSistema: Routes = [
       import('./presupuesto/presupuesto')
         .then(m => m.Presupuesto)
   },
+  // Fases del presupuesto: cronograma, aprobación, control y cierre
+  {
+    path: 'presupuesto/cronograma',
+    loadComponent: () =>
+      import('./presupuesto/fases/cronograma/cronograma')
+        .then(m => m.CronogramaPresupuesto)
+  },
+  {
+    path: 'presupuesto/aprobacion',
+    loadComponent: () =>
+      import('./presupuesto/fases/aprobacion/aprobacion')
+        .then(m => m.AprobacionPresupuesto)
+  },
+  {
+    path: 'presupuesto/control',
+    loadComponent: () =>
+      import('./presupuesto/fases/control/control')
+        .then(m => m.ControlPresupuesto)
+  },
+  {
+    path: 'presupuesto/cierre',
+    loadComponent: () =>
+      import('./presupuesto/fases/cierre/cierre')
+        .then(m => m.CierrePresupuesto)
+  },
 
   // ── MANTENIMIENTO ──────────────────────────────
   {

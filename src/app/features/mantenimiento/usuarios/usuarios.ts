@@ -42,6 +42,8 @@ export class UsuariosComponent implements OnInit {
 
   form: Usuario = this.formVacio();
   editandoId: number | null = null;
+  /** Formulario desplegable: oculto al entrar; se abre al hacer clic en su cabecera o al editar. */
+  formAbierto = false;
 
   readonly soloLectura = esSoloLectura();
   /** Los usuarios creados aquí pertenecen a la empresa del administrador conectado. */
@@ -106,12 +108,24 @@ export class UsuariosComponent implements OnInit {
     }
   }
 
+  alternarForm() {
+    if (this.formAbierto && this.editandoId) this.nuevo();   // cerrar cancela la edición
+    else this.formAbierto = !this.formAbierto;
+  }
+
+  private irAlFormulario() {
+    setTimeout(() => document.querySelector('.form-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
+
   nuevo(limpiarMensaje = true) {
+    this.formAbierto = false;
     this.editandoId = null;
     this.form = this.formVacio();
   }
 
   editar(u: FilaUsuario) {
+    this.formAbierto = true;
+    this.irAlFormulario();
     this.editandoId = u.id ?? null;
     this.form = { ...u, rol: (u.rol || '').toLowerCase(), password: '', activo: u.activo !== false };
   }

@@ -1,0 +1,250 @@
+erDiagram
+    direction LR
+
+    EMPRESAS {
+        varchar nombre PK
+        varchar ruc
+        text direccion
+        varchar telefono
+        boolean activo
+        timestamptz creado_en
+    }
+
+    %% ───────── Seguridad
+    ROLES {
+        bigint id PK
+        varchar codigo UK
+        varchar nombre
+        text descripcion
+        boolean solo_lectura
+        boolean activo
+        timestamptz creado_en
+    }
+    OPCIONES {
+        bigint id PK
+        varchar codigo UK
+        varchar nombre
+        varchar modulo
+        varchar ruta
+        varchar icono
+        int orden
+        boolean activo
+    }
+    ROL_OPCIONES {
+        bigint rol_id PK, FK
+        bigint opcion_id PK, FK
+    }
+    USUARIOS {
+        bigint id PK
+        varchar usuario UK
+        varchar password
+        varchar nombre
+        varchar rol FK
+        boolean activo
+        varchar empresa FK
+        timestamptz created_at
+    }
+    AUDITORIA {
+        bigint id PK
+        timestamptz fecha
+        varchar usuario
+        varchar accion
+        varchar modulo
+        text detalle
+        varchar empresa FK
+    }
+
+    %% ───────── Inventario
+    MATERIALES {
+        bigint id PK
+        varchar codigo UK "unico por empresa"
+        varchar descripcion
+        varchar unidad
+        real precio
+        numeric stock
+        varchar categoria
+        varchar empresa FK
+    }
+    MANO_OBRA {
+        bigint id PK
+        varchar codigo UK "unico por empresa"
+        text descripcion
+        text unidad
+        float precio
+        varchar empresa FK
+    }
+    EQUIPOS {
+        bigint id PK
+        varchar codigo UK "unico por empresa"
+        text descripcion
+        text unidad
+        float precio
+        numeric stock
+        varchar empresa FK
+    }
+    HISTORIAL_INVENTARIO {
+        bigint id PK
+        varchar tipo "materiales | mano_obra | equipos"
+        varchar codigo
+        text descripcion
+        numeric stock
+        numeric precio
+        date fecha
+        varchar empresa FK
+    }
+
+    %% ───────── Catálogo de rubros y APU
+    CATEGORIAS {
+        bigint id PK
+        varchar nombre
+        varchar codigo_prefix
+        varchar empresa FK
+    }
+    SUBCATEGORIAS {
+        bigint id PK
+        bigint categoria_id FK
+        varchar nombre
+        varchar empresa FK
+    }
+    RUBROS {
+        bigint id PK
+        bigint subcategoria_id FK
+        varchar codigo UK
+        varchar descripcion
+        varchar unidad_medida
+        numeric costo_directo_total
+        varchar empresa FK
+    }
+    APU_DETALLES {
+        bigint id PK
+        bigint rubro_id FK
+        varchar tipo_insumo "EQUIPO | MANO_OBRA | MATERIAL | TRANSPORTE"
+        bigint insumo_id
+        numeric cantidad
+        numeric rendimiento
+        numeric costo_unitario
+        numeric subtotal
+        varchar empresa FK
+    }
+    ACABADOS_RUBROS {
+        bigint id PK
+        bigint subcategoria_id FK
+        varchar codigo UK
+        varchar descripcion
+        numeric costo_directo_total
+        varchar empresa FK
+    }
+    ACABADOS_APU_DETALLES {
+        bigint id PK
+        bigint rubro_id FK
+        varchar tipo_insumo
+        bigint insumo_id
+        numeric cantidad
+        numeric subtotal
+        varchar empresa FK
+    }
+    HIDRAULICO_RUBROS {
+        bigint id PK
+        bigint subcategoria_id FK
+        varchar codigo UK
+        varchar descripcion
+        numeric costo_directo_total
+        varchar empresa FK
+    }
+    HIDRAULICO_APU_DETALLES {
+        bigint id PK
+        bigint rubro_id FK
+        varchar tipo_insumo
+        bigint insumo_id
+        numeric cantidad
+        numeric subtotal
+        varchar empresa FK
+    }
+    ELECTRICO_RUBROS {
+        bigint id PK
+        bigint subcategoria_id FK
+        varchar codigo UK
+        varchar descripcion
+        numeric costo_directo_total
+        varchar empresa FK
+    }
+    ELECTRICO_APU_DETALLES {
+        bigint id PK
+        bigint rubro_id FK
+        varchar tipo_insumo
+        bigint insumo_id
+        numeric cantidad
+        numeric subtotal
+        varchar empresa FK
+    }
+
+    %% ───────── Presupuestos
+    PRESUPUESTOS {
+        bigint id PK
+        varchar nombre
+        varchar numero_tramite
+        date fecha_presupuesto
+        numeric area_construccion
+        numeric porcentaje_indirecto
+        numeric costo_directo
+        numeric costo_indirecto
+        numeric total
+        varchar empresa FK
+    }
+    PRESUPUESTO_ITEMS {
+        bigint id PK
+        bigint presupuesto_id FK
+        varchar categoria_clave
+        int rubro_id "rubro de cualquier sistema"
+        varchar rubro_codigo
+        varchar rubro_descripcion
+        numeric costo_unitario
+        numeric cantidad
+        numeric total
+        boolean es_personalizado
+        varchar empresa FK
+    }
+    PRESUPUESTO_CONSUMO {
+        bigint id PK
+        bigint presupuesto_id FK
+        bigint material_id FK
+        numeric cantidad
+        varchar empresa FK
+    }
+
+    %% ═══════ Relaciones físicas (llaves foráneas)
+    ROLES ||--o{ USUARIOS : "asigna"
+    ROLES ||--o{ ROL_OPCIONES : "tiene"
+    OPCIONES ||--o{ ROL_OPCIONES : "se otorga en"
+
+    EMPRESAS ||--o{ USUARIOS : "emplea"
+    EMPRESAS ||--o{ AUDITORIA : "registra"
+    EMPRESAS ||--o{ MATERIALES : "posee"
+    EMPRESAS ||--o{ MANO_OBRA : "posee"
+    EMPRESAS ||--o{ EQUIPOS : "posee"
+    EMPRESAS ||--o{ HISTORIAL_INVENTARIO : "registra"
+    EMPRESAS ||--o{ CATEGORIAS : "define"
+    EMPRESAS ||--o{ PRESUPUESTOS : "elabora"
+
+    CATEGORIAS ||--o{ SUBCATEGORIAS : "agrupa"
+    SUBCATEGORIAS ||--o{ RUBROS : "obra gris"
+    SUBCATEGORIAS ||--o{ ACABADOS_RUBROS : "acabados"
+    SUBCATEGORIAS ||--o{ HIDRAULICO_RUBROS : "hidraulico"
+    SUBCATEGORIAS ||--o{ ELECTRICO_RUBROS : "electrico"
+
+    RUBROS ||--o{ APU_DETALLES : "se compone de"
+    ACABADOS_RUBROS ||--o{ ACABADOS_APU_DETALLES : "se compone de"
+    HIDRAULICO_RUBROS ||--o{ HIDRAULICO_APU_DETALLES : "se compone de"
+    ELECTRICO_RUBROS ||--o{ ELECTRICO_APU_DETALLES : "se compone de"
+
+    PRESUPUESTOS ||--o{ PRESUPUESTO_ITEMS : "incluye"
+    PRESUPUESTOS ||--o{ PRESUPUESTO_CONSUMO : "descuenta"
+    MATERIALES ||--o{ PRESUPUESTO_CONSUMO : "se consume en"
+
+    %% ═══════ Relaciones lógicas (sin llave foránea: polimórficas)
+    MATERIALES |o..o{ APU_DETALLES : "insumo"
+    MANO_OBRA |o..o{ APU_DETALLES : "insumo"
+    EQUIPOS |o..o{ APU_DETALLES : "insumo"
+    RUBROS |o..o{ PRESUPUESTO_ITEMS : "rubro"
+    MATERIALES |o..o{ HISTORIAL_INVENTARIO : "fotografia"
+    USUARIOS |o..o{ AUDITORIA : "realiza"

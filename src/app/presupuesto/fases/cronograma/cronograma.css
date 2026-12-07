@@ -1,0 +1,64 @@
+/* ── Parámetros ── */
+.crono-param { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 28px; }
+.crono-param .campo { min-width: 190px; max-width: 230px; margin: 0; }
+.crono-dato { display: flex; flex-direction: column; gap: 2px; padding-bottom: 4px; }
+.crono-dato small { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--jk-suave); }
+.crono-dato strong { font-size: 18px; color: var(--jk-texto); white-space: nowrap; }
+.crono-dato span { font-size: 12px; color: var(--jk-suave); }
+.crono-acciones { display: flex; gap: 8px; margin-left: auto; padding-bottom: 4px; }
+.crono-nota { margin: 0; padding: 0 20px 14px; }
+.crono-ayuda { display: flex; align-items: center; gap: 6px; margin: 0; padding: 10px 20px; font-size: 12.5px; color: var(--jk-suave); }
+.crono-ayuda mat-icon { font-size: 16px; width: 16px; height: 16px; color: var(--jk-acento); }
+
+/* ── Tabla tipo Gantt ── */
+.crono-scroll { overflow-x: auto; border-top: 1px solid var(--jk-borde); }
+.crono { border-collapse: separate; border-spacing: 0; font-size: 12px; min-width: 100%; }
+.crono th, .crono td { border-right: 1px solid var(--jk-borde); border-bottom: 1px solid var(--jk-borde); padding: 4px 6px; background: var(--jk-card); color: var(--jk-texto); }
+.crono thead th { background: var(--jk-carbon); color: #fff; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; white-space: nowrap; border-color: #3d444b; }
+.crono th.mes { text-align: center; border-left: 2px solid #8a8f94; }
+.crono th.mes small { display: block; font-size: 10px; font-weight: 500; text-transform: none; letter-spacing: 0; color: #e3c58c; }
+.crono .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.crono .centro { text-align: center; }
+
+/* Columnas fijas al desplazarse a la derecha */
+.crono .fija { position: sticky; z-index: 2; }
+.crono thead .fija { z-index: 3; }
+.crono .fija--cod { left: 0; width: 52px; min-width: 52px; font-weight: 700; }
+.crono .fija--nom { left: 52px; width: 290px; min-width: 290px; max-width: 290px; box-shadow: 2px 0 0 var(--jk-borde-fuerte); }
+.crono .fija--pie { left: 0; box-shadow: 2px 0 0 var(--jk-borde-fuerte); }
+
+/* Semanas */
+.crono .sem { width: 30px; min-width: 30px; max-width: 30px; padding: 0; height: 30px; text-align: center; }
+.crono thead .sem { height: auto; padding: 3px 0; font-size: 10.5px; }
+.crono .sem--mes { border-left: 2px solid var(--jk-borde-fuerte); }
+.crono thead .sem--mes { border-left-color: #8a8f94; }
+.crono .sem--clic { cursor: pointer; }
+.crono .sem--clic:not(.sem--activa):hover { background: var(--jk-acento-suave); }
+.crono tbody .sem--activa { background: #6b6f73; }
+.crono tbody .sem--rubro { background: #b8cce4; }
+
+/* Filas */
+.crono .cap td { font-weight: 700; }
+.crono .cap .fija--nom { display: flex; align-items: center; gap: 4px; }
+.crono .rub td { font-size: 11.5px; height: 24px; }
+.crono .rub .fija--nom { padding-left: 34px; font-weight: 400; }
+.crono-nombre { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crono-plegar { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; flex-shrink: 0;
+                border: 0; border-radius: 4px; background: transparent; color: var(--jk-texto); cursor: pointer; padding: 0; }
+.crono-plegar:hover { background: var(--jk-acento-suave); }
+.crono-plegar mat-icon { font-size: 18px; width: 18px; height: 18px; }
+.crono-input { width: 52px; padding: 3px 4px; font: inherit; font-weight: 600; text-align: center;
+               border: 1px solid var(--jk-borde-fuerte); border-radius: 4px; background: var(--jk-card); color: var(--jk-texto); }
+.crono-input:focus { outline: 2px solid var(--jk-acento); outline-offset: 0; }
+
+/* Pie: flujo por mes */
+.crono tfoot td { background: var(--jk-fila); font-weight: 600; white-space: nowrap; }
+.crono tfoot .mes-val { border-left: 2px solid var(--jk-borde-fuerte); }
+.crono tfoot .pie-fuerte td { font-weight: 800; background: var(--jk-acento-suave); }
+.crono-acum { display: inline-block; width: 40px; height: 6px; margin-right: 6px; vertical-align: middle; border-radius: 3px; background: var(--jk-borde); overflow: hidden; }
+.crono-acum i { display: block; height: 100%; background: var(--jk-acento); }
+
+@media (max-width: 720px) {
+  .crono .fija--nom { width: 180px; min-width: 180px; max-width: 180px; }
+  .crono-acciones { margin-left: 0; width: 100%; }
+}

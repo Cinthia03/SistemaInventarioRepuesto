@@ -39,7 +39,7 @@
   background-color: var(--jk-bg);
   cursor: not-allowed;
   font-weight: 600;
-  color: #57534c;
+  color: var(--jk-texto);
 }
 
 /* CONTENEDOR PRINCIPAL */
@@ -790,3 +790,39 @@
 .header-banner.banner--obra-de-acabados                 { border-left-color: var(--jk-acabados); }
 .header-banner.banner--sistema-hidraulico-sanitario     { border-left-color: var(--jk-hidraulico); }
 .header-banner.banner--sistema-instalaciones-electricas { border-left-color: var(--jk-electrico); }
+
+/* Subcategoría como combo box: ancho completo y flecha visible */
+.select-rubro--combo {
+  width: 100%;
+  max-width: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6560' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-size: 12px 8px;
+}
+
+/* Categoría del sistema: campo bloqueado (no editable) */
+.campo-bloqueado { position: relative; max-width: 560px; }
+.campo-bloqueado .input-proyecto,
+.campo-bloqueado .input-proyecto:hover,
+.campo-bloqueado .input-proyecto:focus {
+  width: 100%;
+  padding-left: 16px;
+  background-color: var(--jk-fila);
+  border-color: var(--jk-borde);
+  border-style: dashed;
+  color: var(--jk-suave);
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 1;
+  -webkit-text-fill-color: var(--jk-suave);
+}
+.campo-bloqueado__candado {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: var(--jk-tenue);
+  pointer-events: none;
+}

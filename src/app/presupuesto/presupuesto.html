@@ -37,6 +37,8 @@
     </div>
   </div>
 
+  <app-flujo-fases class="no-print" actual="PROC_PRESUPUESTO" />
+
   <!-- =======================================================
        VISTA 1: ARMAR UN PRESUPUESTO NUEVO
   ======================================================== -->
@@ -83,22 +85,27 @@
           <div class="campo-grupo campo-grupo--ancho">
             <div class="campo-label"><mat-icon>home_work</mat-icon> Proyecto de construcción de *</div>
             <input class="campo-input" type="text" [(ngModel)]="encabezado.proyecto" placeholder="Ej. Vivienda unifamiliar familia Pérez" />
+            <small class="leyenda">Nombre de la obra; aparece en el encabezado del presupuesto.</small>
           </div>
           <div class="campo-grupo">
             <div class="campo-label"><mat-icon>tag</mat-icon> Número de trámite</div>
             <input class="campo-input" type="text" [(ngModel)]="encabezado.numeroTramite" placeholder="Ej. 2026-0153" />
+            <small class="leyenda">Opcional: número de trámite municipal o interno.</small>
           </div>
           <div class="campo-grupo">
             <div class="campo-label"><mat-icon>event</mat-icon> Fecha</div>
             <input class="campo-input" type="date" [(ngModel)]="encabezado.fecha" />
+            <small class="leyenda">Fecha de elaboración del presupuesto.</small>
           </div>
           <div class="campo-grupo">
             <div class="campo-label"><mat-icon>square_foot</mat-icon> Área de construcción (m²)</div>
             <input class="campo-input" type="number" min="0" step="0.01" [(ngModel)]="encabezado.areaConstruccion" placeholder="0.00" />
+            <small class="leyenda">Se usa para calcular el costo por m².</small>
           </div>
           <div class="campo-grupo">
             <div class="campo-label"><mat-icon>percent</mat-icon> Costo indirecto (%)</div>
             <input class="campo-input" type="number" min="0" step="0.5" [(ngModel)]="porcentajeIndirectoUI" />
+            <small class="leyenda">Porcentaje sobre el costo directo (administración, utilidad, imprevistos).</small>
           </div>
         </div>
 
@@ -172,6 +179,14 @@
     <!-- Rubros por sistema -->
     <div class="rubros-contenido" *ngIf="!cargando">
 
+      <div class="sin-resultados" *ngIf="categoriasMostradas.length === 0">
+        <mat-icon>{{ soloSeleccionados ? 'playlist_remove' : 'search_off' }}</mat-icon>
+        <strong>{{ soloSeleccionados && !textoBusqueda.trim() ? 'Aún no hay rubros incluidos' : 'No se encontraron rubros' }}</strong>
+        <span>{{ soloSeleccionados && !textoBusqueda.trim()
+          ? 'Desmarque "Solo incluidos" y marque los rubros que formarán parte del presupuesto.'
+          : 'Pruebe con otro código o descripción, o cambie los filtros.' }}</span>
+      </div>
+
       <div
         *ngFor="let categoria of categoriasMostradas"
         class="seccion-categoria-presupuesto"
@@ -205,12 +220,12 @@
             </button>
             <span class="costo-total-tag">${{ categoria.subtotal | number:'1.2-2' }}</span>
             <button type="button" class="btn-expandir btn-expandir--categoria no-print" [attr.aria-label]="categoria.expandido ? 'Contraer' : 'Expandir'">
-              <mat-icon>{{ categoria.expandido ? 'expand_less' : 'expand_more' }}</mat-icon>
+              <mat-icon>{{ (categoria.expandido || filtrando) ? 'expand_less' : 'expand_more' }}</mat-icon>
             </button>
           </div>
         </div>
 
-        <div class="categoria-body" [class.categoria-body--colapsada]="!categoria.expandido">
+        <div class="categoria-body" [class.categoria-body--colapsada]="!categoria.expandido && !filtrando">
 
           <div *ngIf="categoria.grupos.length === 0" class="sin-apu">
             <ng-container *ngIf="categoria.clave === 'personalizados'; else sinRubros">
@@ -280,7 +295,8 @@
 
                     <div class="cantidad-wrapper" (click)="$event.stopPropagation()">
                       <input
-                        type="number" min="0" step="0.01"
+                        type="number" min="0" step="1" inputmode="numeric"
+                        title="Cantidad en unidades enteras (1, 2, 3…)"
                         class="cantidad-input"
                         [(ngModel)]="r.cantidad"
                         (ngModelChange)="actualizarCantidad(r)" />
@@ -417,6 +433,7 @@
               <select class="campo-select" [(ngModel)]="nuevoRubro.categoriaClave" (ngModelChange)="cambiarCategoriaForm()">
                 <option *ngFor="let c of gruposPorCategoria" [value]="c.clave">{{ c.codigo }} {{ c.nombre }}</option>
               </select>
+              <small class="leyenda">Sistema constructivo al que pertenece el rubro.</small>
             </div>
 
             <div class="campo-grupo">
@@ -425,21 +442,20 @@
                 <option *ngFor="let g of gruposCategoriaForm" [value]="claveGrupo(g)">{{ g.codigo ? g.codigo + ' ' : '' }}{{ g.nombre }}</option>
                 <option [value]="NUEVA_SUBCATEGORIA">+ Nueva subcategoría…</option>
               </select>
+              <small class="leyenda">Grupo dentro del sistema. También puede crear uno nuevo.</small>
+              <small class="leyenda leyenda--codigo" *ngIf="codigoPreview">Código que se asignará automáticamente: <code>{{ codigoPreview }}</code></small>
             </div>
 
             <div class="campo-grupo campo-grupo--ancho" *ngIf="nuevoRubro.subcategoria === NUEVA_SUBCATEGORIA">
               <div class="campo-label"><mat-icon>create_new_folder</mat-icon> Nombre de la nueva subcategoría</div>
               <input class="campo-input" type="text" [(ngModel)]="nuevoRubro.nombreSubcategoria" placeholder="Ej. OBRAS EXTERIORES" />
-            </div>
-
-            <div class="campo-grupo">
-              <div class="campo-label"><mat-icon>pin</mat-icon> Código (autogenerado)</div>
-              <input class="campo-input" type="text" [value]="codigoPreview" readonly />
+              <small class="leyenda">Se creará esta subcategoría para el rubro.</small>
             </div>
 
             <div class="campo-grupo">
               <div class="campo-label"><mat-icon>straighten</mat-icon> Unidad *</div>
               <input class="campo-input" type="text" list="unidades-presupuesto" [(ngModel)]="nuevoRubro.unidad" placeholder="m², ml, u..." />
+              <small class="leyenda">Unidad de medida del rubro (m², ml, u…).</small>
               <datalist id="unidades-presupuesto">
                 <option *ngFor="let u of unidadesSugeridas" [value]="u"></option>
               </datalist>
@@ -448,16 +464,19 @@
             <div class="campo-grupo campo-grupo--ancho">
               <div class="campo-label"><mat-icon>construction</mat-icon> Descripción del rubro *</div>
               <input class="campo-input" type="text" [(ngModel)]="nuevoRubro.descripcion" placeholder="Ej. Jardinería y césped en área posterior" />
+              <small class="leyenda">Describa el trabajo a ejecutar.</small>
             </div>
 
             <div class="campo-grupo">
               <div class="campo-label"><mat-icon>attach_money</mat-icon> Costo unitario incl. IVA *</div>
               <input class="campo-input" type="number" min="0" step="0.01" [(ngModel)]="nuevoRubro.precioUnitario" placeholder="0.00" />
+              <small class="leyenda">Costo por unidad, incluido el IVA.</small>
             </div>
 
             <div class="campo-grupo">
               <div class="campo-label"><mat-icon>numbers</mat-icon> Cantidad *</div>
-              <input class="campo-input" type="number" min="0" step="0.01" [(ngModel)]="nuevoRubro.cantidad" />
+              <input class="campo-input" type="number" min="1" step="1" inputmode="numeric" [(ngModel)]="nuevoRubro.cantidad" />
+              <small class="leyenda">Cantidad de unidades a ejecutar.</small>
             </div>
           </div>
 
@@ -638,6 +657,7 @@
               <th>Fecha</th>
               <th class="text-right">Costo directo</th>
               <th class="text-right">Total</th>
+              <th class="text-center">Estado</th>
               <th class="text-center">Acciones</th>
             </tr>
           </thead>
@@ -648,14 +668,23 @@
               <td>{{ p.fecha_presupuesto ? fechaFormato(p.fecha_presupuesto) : (p.creado_en | date:'dd/MM/yyyy') }}</td>
               <td class="text-right">${{ (p.costo_directo ?? p.total) | number:'1.2-2' }}</td>
               <td class="text-right font-bold">${{ p.total | number:'1.2-2' }}</td>
+              <td class="text-center">
+                <span class="estado-fase" [ngClass]="'estado-fase--' + (p.estado || 'BORRADOR')"
+                      [title]="infoEstado(p.estado).descripcion">{{ infoEstado(p.estado).etiqueta }}</span>
+              </td>
               <td class="col-acciones-tabla">
                 <button type="button" class="btn-ver-rubro" title="Ver formato" (click)="verDetalle(p.id); $event.stopPropagation()">
                   <mat-icon>visibility</mat-icon>
                 </button>
-                <button type="button" class="btn-editar-rubro" title="Editar / actualizar" (click)="editarPresupuesto(p.id, $event)">
+                <button type="button" class="btn-editar-rubro" [class.btn-bloqueado]="!esEditable(p)"
+                        [title]="esEditable(p) ? 'Editar / actualizar' : 'Aprobado: no se edita (cree una copia para ajustarlo)'" (click)="editarPresupuesto(p.id, $event)">
                   <mat-icon>edit</mat-icon>
                 </button>
-                <button type="button" class="btn-eliminar-rubro" title="Eliminar (devuelve el stock al inventario)" (click)="eliminarPresupuesto(p.id, $event)">
+                <button type="button" class="btn-ver-rubro" title="Crear copia para ajustar (nueva versión)" (click)="copiarPresupuesto(p.id, $event)">
+                  <mat-icon>content_copy</mat-icon>
+                </button>
+                <button type="button" class="btn-eliminar-rubro" [class.btn-bloqueado]="!esEliminable(p)"
+                        [title]="esEliminable(p) ? 'Eliminar (devuelve el stock al inventario)' : 'Aprobado: no se elimina'" (click)="eliminarPresupuesto(p.id, $event)">
                   <mat-icon>delete</mat-icon>
                 </button>
               </td>

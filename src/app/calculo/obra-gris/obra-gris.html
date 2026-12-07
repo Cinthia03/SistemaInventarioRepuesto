@@ -39,9 +39,24 @@
 
     <!-- Vista Agrupada cuando no hay filtro o para 'Todas' -->
     <div *ngIf="subcategoriaSeleccionada === ''">
-      <div *ngFor="let grupo of gruposPagina()" class="categoria-seccion">
-        <h3 class="categoria-title">{{ grupo.subcategoria }}</h3>
-        <div class="rubros-acordeon-lista">
+      <div class="grupos-barra" *ngIf="gruposPorSubcategoria.length > 0">
+        <span>{{ gruposPorSubcategoria.length }} subcategorías · {{ todosLosRubros.length }} rubros</span>
+        <div class="grupos-barra__acciones">
+          <button type="button" class="btn-grupos" (click)="desplegarTodas()"><mat-icon>unfold_more</mat-icon> Desplegar todas</button>
+          <button type="button" class="btn-grupos" (click)="recogerTodas()"><mat-icon>unfold_less</mat-icon> Recoger todas</button>
+        </div>
+      </div>
+      <div *ngFor="let grupo of gruposPorSubcategoria" class="categoria-seccion">
+        <h3 class="categoria-title plegable-cat" role="button" tabindex="0"
+            [class.plegable-cat--abierta]="estaAbierta(grupo.subcategoria)"
+            [attr.aria-expanded]="estaAbierta(grupo.subcategoria)"
+            [title]="estaAbierta(grupo.subcategoria) ? 'Clic para recoger' : 'Clic para desplegar'"
+            (click)="alternarGrupo(grupo.subcategoria)" (keydown.enter)="alternarGrupo(grupo.subcategoria)">
+          <mat-icon class="plegable-cat__flecha">expand_more</mat-icon>
+          <span class="plegable-cat__nombre">{{ grupo.subcategoria }}</span>
+          <span class="plegable-cat__contador">{{ grupo.rubros.length }} {{ grupo.rubros.length === 1 ? 'rubro' : 'rubros' }}</span>
+        </h3>
+        <div class="rubros-acordeon-lista" *ngIf="estaAbierta(grupo.subcategoria)">
           <div *ngFor="let r of grupo.rubros" class="rubro-card">
 
             <div class="rubro-header" (click)="toggleDesplegar(r)">
@@ -169,13 +184,12 @@
           </div>
         </div>
       </div>
-      <app-paginador class="paginador-rubros" [p]="pag" [total]="totalAgrupado()" etiqueta="rubros" />
     </div>
 
     <!-- Vista Filtrada -->
     <div *ngIf="subcategoriaSeleccionada !== ''">
       <div class="rubros-acordeon-lista">
-        <div *ngFor="let r of pag.aplicar(rubrosMostrados)" class="rubro-card">
+        <div *ngFor="let r of rubrosMostrados" class="rubro-card">
 
           <div class="rubro-header" (click)="toggleDesplegar(r)">
             <div class="rubro-header__left">
@@ -282,7 +296,6 @@
 
         </div>
       </div>
-      <app-paginador class="paginador-rubros" [p]="pag" [total]="rubrosMostrados.length" etiqueta="rubros" />
     </div>
 
   </div>

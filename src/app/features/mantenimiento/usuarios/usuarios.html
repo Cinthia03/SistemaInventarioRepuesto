@@ -43,35 +43,43 @@
     </div>
   }
 
-  <div class="layout-2" [class.layout-2--completo]="soloLectura">
+  <div class="layout-2" [class.layout-2--completo]="soloLectura || !formAbierto">
 
     <!-- FORMULARIO -->
     @if (!soloLectura) {
       <section class="panel form-panel">
-        <div class="panel__cabecera">
+        <div class="panel__cabecera plegable" role="button" tabindex="0" [class.plegable--abierto]="formAbierto" [attr.aria-expanded]="formAbierto"
+             [title]="formAbierto ? 'Clic para ocultar el formulario' : 'Clic para desplegar el formulario'"
+             (click)="alternarForm()" (keydown.enter)="alternarForm()">
           <h2 class="panel__titulo">
             <mat-icon>{{ editandoId ? 'edit' : 'person_add' }}</mat-icon>
             {{ editandoId ? 'Editar usuario' : 'Nuevo usuario' }}
           </h2>
+          <span class="plegable__accion">{{ formAbierto ? 'Ocultar' : 'Desplegar' }}<mat-icon class="plegable__flecha">expand_more</mat-icon></span>
         </div>
+        @if (formAbierto) {
         <form class="panel__cuerpo form" (ngSubmit)="guardar()" autocomplete="off">
           <label class="campo">
             <span>Usuario</span>
             <input class="control" name="usuario" [(ngModel)]="form.usuario" maxlength="50" placeholder="ej. jperez" />
+            <small class="leyenda">Nombre con el que la persona inicia sesión. Único en el sistema y sin espacios.</small>
           </label>
           <label class="campo">
             <span>Nombre completo</span>
             <input class="control" name="nombre" [(ngModel)]="form.nombre" maxlength="120" placeholder="ej. Juan Pérez" />
+            <small class="leyenda">Nombres y apellidos de la persona.</small>
           </label>
           <label class="campo">
             <span>Contraseña</span>
             <input class="control" type="password" name="password" [(ngModel)]="form.password"
                    autocomplete="new-password" [placeholder]="editandoId ? 'Dejar vacío para no cambiarla' : 'Mínimo 6 caracteres'" />
+            <small class="leyenda">Mínimo 6 caracteres. Al editar, déjela vacía para conservar la actual.</small>
           </label>
           <label class="campo">
             <span>Empresa</span>
             <input class="control control--bloqueado" name="empresa" [value]="form.empresa || empresa" readonly
                    title="El usuario se registra en la empresa del administrador conectado" />
+            <small class="leyenda">Se asigna automáticamente: la empresa del administrador conectado.</small>
           </label>
           <label class="campo">
             <span>Rol</span>
@@ -81,11 +89,13 @@
                 <option [value]="r.codigo">{{ r.nombre }}</option>
               }
             </select>
+            <small class="leyenda">Define qué opciones del menú podrá usar el usuario.</small>
           </label>
           @if (!sinColumnaActivo) {
             <label class="check">
               <input type="checkbox" name="activo" [(ngModel)]="form.activo" /> Usuario activo
             </label>
+            <small class="leyenda">Un usuario inactivo no puede iniciar sesión.</small>
           }
           <div class="form__acciones">
             @if (editandoId) {
@@ -96,6 +106,7 @@
             </button>
           </div>
         </form>
+        }
       </section>
     }
 

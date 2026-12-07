@@ -1021,3 +1021,26 @@
 .aviso--propuesta { background: var(--jk-acento-suave); border-color: #e6d3ad; align-items: center; }
 .aviso--propuesta mat-icon { color: var(--jk-acento-oscuro); }
 .aviso--propuesta .btn-secundario { margin-left: auto; white-space: nowrap; }
+
+/* Sin resultados con "Solo incluidos" o búsqueda */
+.sin-resultados {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 40px 20px; text-align: center;
+  background: var(--jk-card); border: 1px dashed var(--jk-borde-fuerte); border-radius: 12px;
+  color: var(--jk-texto);
+}
+.sin-resultados mat-icon { font-size: 36px; width: 36px; height: 36px; color: var(--jk-acero); margin-bottom: 4px; }
+.sin-resultados strong { font-size: 15px; }
+.sin-resultados span { font-size: 13px; max-width: 420px; line-height: 1.5; }
+
+/* Estado del presupuesto en Guardados (fases: elaboración → cierre) */
+.estado-fase {
+  display: inline-block; padding: 3px 10px; border-radius: 999px; border: 1px solid transparent;
+  font-size: 11.5px; font-weight: 600; white-space: nowrap;
+}
+.estado-fase--BORRADOR     { background: var(--jk-info-suave);    color: var(--jk-info);           border-color: #c9d2d9; }
+.estado-fase--RECHAZADO    { background: var(--jk-peligro-suave); color: var(--jk-peligro-oscuro); border-color: #e9c8bf; }
+.estado-fase--APROBADO     { background: var(--jk-exito-suave);   color: var(--jk-exito-oscuro);   border-color: #cddcc6; }
+.estado-fase--EN_EJECUCION { background: var(--jk-acento-suave);  color: var(--jk-acento-oscuro);  border-color: #e6d3ad; }
+.estado-fase--CERRADO      { background: var(--jk-alerta-suave);  color: #7a5a1c;                  border-color: #e6cfa4; }
+.btn-bloqueado { opacity: 0.35; cursor: not-allowed !important; }

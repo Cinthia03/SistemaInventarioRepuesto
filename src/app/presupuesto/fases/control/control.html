@@ -1,0 +1,286 @@
+<div class="pagina">
+
+  <header class="encabezado">
+    <div class="encabezado__izq">
+      <div class="encabezado__icono"><mat-icon>monitoring</mat-icon></div>
+      <div>
+        <span class="miga">Procesos · Presupuesto</span>
+        <h1>Control de obra</h1>
+        <p>Partes de avance por rubro: avance físico, costo real, desviaciones y curva S</p>
+      </div>
+    </div>
+    <div class="encabezado__acciones">
+      <label class="selector-fase">
+        <mat-icon>request_quote</mat-icon>
+        <select [ngModel]="seleccionadoId" (ngModelChange)="seleccionar($event)" aria-label="Presupuesto">
+          <option [ngValue]="null">— Seleccione un presupuesto aprobado —</option>
+          @for (p of presupuestos; track p.id) {
+            <option [ngValue]="p.id">{{ p.nombre }}{{ p.numero_tramite ? ' · ' + p.numero_tramite : '' }} ({{ infoEstado(p.estado).etiqueta }})</option>
+          }
+        </select>
+      </label>
+    </div>
+  </header>
+
+  <app-flujo-fases actual="PROC_PRES_CONTROL" />
+
+  @if (error) {
+    <div class="mensaje mensaje--error"><mat-icon>error_outline</mat-icon> {{ error }}</div>
+  }
+
+  @if (cargando) {
+    <div class="cargando">Cargando presupuestos…</div>
+  } @else if (!presupuestos.length) {
+    <div class="panel vacio-fase">
+      <mat-icon>pending_actions</mat-icon>
+      <strong>No hay presupuestos aprobados para controlar</strong>
+      <span>Primero apruebe un presupuesto en la fase de Aprobación; luego podrá registrar aquí los avances de la obra.</span>
+    </div>
+  } @else if (!presupuesto) {
+    <div class="panel vacio-fase">
+      <mat-icon>touch_app</mat-icon>
+      <strong>Seleccione un presupuesto</strong>
+      <span>Elija arriba el presupuesto (obra) cuyo avance desea controlar.</span>
+    </div>
+  } @else {
+    @if (cargandoDetalle) {
+      <div class="cargando">Cargando rubros y avances…</div>
+    }
+    @if (!cargandoDetalle) { @if (resumen; as r) {
+
+      <!-- INDICADORES -->
+      <div class="kpis">
+        <div class="kpi" [title]="exacto(r.presupuestado, '$ ')">
+          <div class="kpi__icono"><mat-icon>request_quote</mat-icon></div>
+          <div><div class="kpi__valor">{{ r.presupuestado | montoCorto:'$ ' }}</div><div class="kpi__label">Costo directo presupuestado</div></div>
+        </div>
+        <div class="kpi">
+          <div class="kpi__icono kpi__icono--info"><mat-icon>construction</mat-icon></div>
+          <div>
+            <div class="kpi__valor">{{ r.avanceFisico | number:'1.1-1' }} %</div>
+            <div class="kpi__label">Avance físico · {{ r.rubrosCompletos }}/{{ items.length }} rubros completos</div>
+          </div>
+        </div>
+        <div class="kpi" [title]="exacto(r.costoReal, '$ ')">
+          <div class="kpi__icono kpi__icono--acento"><mat-icon>payments</mat-icon></div>
+          <div>
+            <div class="kpi__valor">{{ r.costoReal | montoCorto:'$ ' }}</div>
+            <div class="kpi__label">Costo real · avance financiero {{ r.avanceFinanciero | number:'1.1-1' }} %</div>
+          </div>
+        </div>
+        <div class="kpi" [title]="'Costo real − valor presupuestado de lo ejecutado: ' + exacto(r.desviacion, '$ ')">
+          <div class="kpi__icono" [class.kpi__icono--peligro]="r.desviacion > 0.005" [class.kpi__icono--ok]="r.desviacion <= 0.005">
+            <mat-icon>{{ r.desviacion > 0.005 ? 'trending_up' : 'trending_down' }}</mat-icon>
+          </div>
+          <div>
+            <div class="kpi__valor">{{ r.desviacion > 0 ? '+' : '' }}{{ r.desviacionPct | number:'1.1-1' }} %</div>
+            <div class="kpi__label">{{ r.desviacion > 0.005 ? 'Sobrecosto' : (r.desviacion < -0.005 ? 'Ahorro' : 'Sin desviación') }} · {{ r.desviacion | montoCorto:'$ ' }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="layout-fase">
+        <!-- CURVA S -->
+        <section class="panel">
+          <div class="panel__cabecera">
+            <h2 class="panel__titulo"><mat-icon>show_chart</mat-icon> Curva S · avance acumulado</h2>
+            <span class="leyenda-curva">
+              <i class="punto punto--real"></i> Costo real
+              <i class="punto punto--ganado"></i> Valor ejecutado (presupuestado)
+              <i class="punto punto--tope"></i> Presupuesto
+            </span>
+          </div>
+          <div class="panel__cuerpo">
+            @if (curva.length) {
+              <svg class="curva" [attr.viewBox]="'0 0 ' + ancho + ' ' + alto" role="img" aria-label="Curva S del avance acumulado">
+                @for (l of lineasY; track $index) {
+                  <line class="curva__guia" [attr.x1]="xInicio" [attr.x2]="xFin" [attr.y1]="l.y" [attr.y2]="l.y" />
+                  <text class="curva__eje" [attr.x]="xInicio - 6" [attr.y]="l.y + 4" text-anchor="end">{{ l.texto }}</text>
+                }
+                <line class="curva__tope" [attr.x1]="xInicio" [attr.x2]="xFin" [attr.y1]="yPresupuesto" [attr.y2]="yPresupuesto" />
+                <polyline class="curva__ganado" [attr.points]="linea('ganado')" />
+                <polyline class="curva__real" [attr.points]="linea('real')" />
+                @for (pt of puntos('real'); track $index) {
+                  <circle class="curva__punto" [attr.cx]="pt.cx" [attr.cy]="pt.cy" r="3.5"><title>Costo real {{ pt.titulo }}</title></circle>
+                }
+                @for (e of etiquetasX; track $index) {
+                  <text class="curva__eje" [attr.x]="e.x" [attr.y]="alto - 8" text-anchor="middle">{{ e.texto }}</text>
+                }
+              </svg>
+            } @else {
+              <div class="vacio">Aún no hay partes de avance. Registre el primero para ver la curva.</div>
+            }
+          </div>
+        </section>
+
+        <!-- REGISTRAR AVANCE (desplegable) -->
+        @if (puedeRegistrar) {
+          <section class="panel form-avance">
+            <div class="panel__cabecera plegable" role="button" tabindex="0" [class.plegable--abierto]="formAbierto"
+                 [attr.aria-expanded]="formAbierto"
+                 [title]="formAbierto ? 'Clic para ocultar el formulario' : 'Clic para desplegar el formulario'"
+                 (click)="alternarForm()" (keydown.enter)="alternarForm()">
+              <h2 class="panel__titulo"><mat-icon>add_task</mat-icon> Registrar parte de avance</h2>
+              <span class="plegable__accion">{{ formAbierto ? 'Ocultar' : 'Desplegar' }}<mat-icon class="plegable__flecha">expand_more</mat-icon></span>
+            </div>
+            @if (formAbierto) {
+              <form class="panel__cuerpo form" (ngSubmit)="guardarAvance()" autocomplete="off">
+                <label class="campo">
+                  <span>Rubro ejecutado</span>
+                  <select class="control" name="item" [(ngModel)]="form.itemId" (ngModelChange)="sugerirCosto()">
+                    <option [ngValue]="null" disabled>-- Seleccione el rubro --</option>
+                    @for (it of items; track it.id) {
+                      <option [ngValue]="it.id">{{ it.rubro_codigo }} · {{ it.rubro_descripcion }}</option>
+                    }
+                  </select>
+                  @if (ejecutadoForm; as ej) {
+                    <small class="leyenda">Presupuestado: {{ ej.item.cantidad | number:'1.0-2' }} {{ ej.item.unidad_medida || 'u' }} ·
+                      ejecutado: {{ ej.cantidadEjecutada | number:'1.0-2' }} ({{ ej.avance | number:'1.0-1' }} %)</small>
+                  } @else {
+                    <small class="leyenda">Partida del presupuesto en la que se trabajó.</small>
+                  }
+                </label>
+                <div class="fila-2">
+                  <label class="campo">
+                    <span>Fecha</span>
+                    <input class="control" type="date" name="fecha" [(ngModel)]="form.fecha" />
+                    <small class="leyenda">Día del trabajo (parte diario).</small>
+                  </label>
+                  <label class="campo">
+                    <span>Cantidad ejecutada</span>
+                    <input class="control" type="number" min="0" step="any" name="cantidad" [(ngModel)]="form.cantidad"
+                           (ngModelChange)="sugerirCosto()" placeholder="0" />
+                    <small class="leyenda">En {{ itemForm?.unidad_medida || 'la unidad del rubro' }}.</small>
+                  </label>
+                </div>
+                <label class="campo">
+                  <span>Costo real ($)</span>
+                  <input class="control" type="number" min="0" step="0.01" name="costo" [(ngModel)]="form.costoReal" placeholder="0.00" />
+                  <small class="leyenda">Se sugiere cantidad × costo unitario del APU; corríjalo con lo que realmente se gastó.</small>
+                </label>
+                <label class="campo">
+                  <span>Observación</span>
+                  <textarea class="control" rows="2" name="obs" [(ngModel)]="form.observacion"
+                            placeholder="ej. Retraso por lluvia / material entregado tarde"></textarea>
+                  <small class="leyenda">Opcional: incidencias, causa de desvíos, personal o equipos usados.</small>
+                </label>
+                <div class="form__acciones">
+                  <button type="submit" class="btn btn--primario" [disabled]="guardando">
+                    <mat-icon>save</mat-icon> {{ guardando ? 'Guardando…' : 'Registrar avance' }}
+                  </button>
+                </div>
+              </form>
+            }
+          </section>
+        }
+      </div>
+
+      <!-- EJECUCIÓN POR RUBRO -->
+      <section class="panel">
+        <div class="panel__cabecera">
+          <h2 class="panel__titulo"><mat-icon>table_rows</mat-icon> Ejecución por rubro</h2>
+          @if (r.avanceFisico > 0) {
+            <button type="button" class="btn btn--claro btn--chico" (click)="irACierre()"><mat-icon>assignment_turned_in</mat-icon> Ir a cierre</button>
+          }
+        </div>
+        <div class="filtros">
+          <div class="buscador">
+            <mat-icon>search</mat-icon>
+            <input [(ngModel)]="busqueda" (input)="pagRubros.reiniciar()" placeholder="Buscar rubro por código o descripción" />
+          </div>
+          <label class="check"><input type="checkbox" [(ngModel)]="soloConAvance" (ngModelChange)="pagRubros.reiniciar()" /> Solo con avance</label>
+        </div>
+        <div class="tabla-scroll">
+          <table class="tabla">
+            <thead>
+              <tr>
+                <th>Rubro</th><th class="num">Presup.</th><th class="num">Ejecutado</th><th class="col-avance">Avance</th>
+                <th class="num">Valor presup.</th><th class="num">Valor ejecutado</th><th class="num">Costo real</th><th class="centro">Desviación</th>
+                @if (puedeRegistrar) { <th class="acciones"></th> }
+              </tr>
+            </thead>
+            <tbody>
+              @for (f of pagRubros.aplicar(filasFiltradas); track f.item.id) {
+                <tr>
+                  <td>
+                    <div class="fuerte">{{ f.item.rubro_codigo }} · {{ f.item.rubro_descripcion }}</div>
+                    <div class="sub">{{ f.item.categoria_nombre }}</div>
+                  </td>
+                  <td class="num">{{ f.item.cantidad | number:'1.0-2' }} {{ f.item.unidad_medida }}</td>
+                  <td class="num">{{ f.cantidadEjecutada | number:'1.0-2' }}</td>
+                  <td class="col-avance">
+                    <span class="barra-avance" [class.barra-avance--extra]="f.avance > 100">
+                      <span [style.width.%]="f.avance > 100 ? 100 : f.avance"></span>
+                    </span>
+                    <small>{{ f.avance | number:'1.0-1' }} %</small>
+                  </td>
+                  <td class="num" [title]="exacto(f.item.total, '$ ')">{{ f.item.total | montoCorto:'$ ' }}</td>
+                  <td class="num" [title]="exacto(f.valorGanado, '$ ')">{{ f.valorGanado | montoCorto:'$ ' }}</td>
+                  <td class="num fuerte" [title]="exacto(f.costoReal, '$ ')">{{ f.costoReal | montoCorto:'$ ' }}</td>
+                  <td class="centro">
+                    @if (f.cantidadEjecutada > 0) {
+                      <span class="chip" [ngClass]="claseDesviacion(f.desviacion)" [title]="exacto(f.desviacion, '$ ')">
+                        {{ f.desviacion > 0 ? '+' : '' }}{{ f.desviacion | montoCorto:'$ ' }}
+                      </span>
+                    } @else { <span class="sub">—</span> }
+                  </td>
+                  @if (puedeRegistrar) {
+                    <td class="acciones">
+                      <button type="button" class="btn-icono" title="Registrar avance de este rubro" (click)="registrarEn(f)"><mat-icon>add_task</mat-icon></button>
+                    </td>
+                  }
+                </tr>
+              } @empty {
+                <tr><td [attr.colspan]="puedeRegistrar ? 9 : 8" class="vacio">No hay rubros para los filtros indicados.</td></tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr>
+                <td>Total</td><td></td><td></td><td class="col-avance"><small>{{ r.avanceFisico | number:'1.0-1' }} %</small></td>
+                <td class="num">{{ r.presupuestado | montoCorto:'$ ' }}</td>
+                <td class="num">{{ r.valorGanado | montoCorto:'$ ' }}</td>
+                <td class="num">{{ r.costoReal | montoCorto:'$ ' }}</td>
+                <td class="centro">{{ r.desviacion > 0 ? '+' : '' }}{{ r.desviacion | montoCorto:'$ ' }}</td>
+                @if (puedeRegistrar) { <td></td> }
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <app-paginador [p]="pagRubros" [total]="filasFiltradas.length" etiqueta="rubros" />
+      </section>
+
+      <!-- PARTES DE AVANCE -->
+      <section class="panel">
+        <div class="panel__cabecera">
+          <h2 class="panel__titulo"><mat-icon>history</mat-icon> Partes de avance registrados <span class="contador">{{ avances.length }}</span></h2>
+        </div>
+        <div class="tabla-scroll">
+          <table class="tabla">
+            <thead><tr><th>Fecha</th><th>Rubro</th><th class="num">Cantidad</th><th class="num">Costo real</th><th>Registrado por</th><th>Observación</th>
+              @if (puedeRegistrar) { <th class="acciones"></th> }</tr></thead>
+            <tbody>
+              @for (a of pagPartes.aplicar(avancesOrdenados); track a.id) {
+                <tr>
+                  <td>{{ a.fecha | date:'dd/MM/yyyy' }}</td>
+                  <td>{{ nombreItem(a.item_id) }}</td>
+                  <td class="num">{{ a.cantidad | number:'1.0-2' }} {{ unidadItem(a.item_id) }}</td>
+                  <td class="num" [title]="exacto(a.costo_real, '$ ')">{{ a.costo_real | montoCorto:'$ ' }}</td>
+                  <td>{{ a.usuario || '—' }}</td>
+                  <td>{{ a.observacion || '—' }}</td>
+                  @if (puedeRegistrar) {
+                    <td class="acciones">
+                      <button type="button" class="btn-icono btn-icono--peligro" title="Eliminar parte" (click)="eliminarAvance(a)"><mat-icon>delete</mat-icon></button>
+                    </td>
+                  }
+                </tr>
+              } @empty {
+                <tr><td [attr.colspan]="puedeRegistrar ? 7 : 6" class="vacio">Todavía no se registran avances de esta obra.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-paginador [p]="pagPartes" [total]="avances.length" etiqueta="partes" />
+      </section>
+    } }
+  }
+</div>

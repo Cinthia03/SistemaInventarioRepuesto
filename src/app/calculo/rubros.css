@@ -12,7 +12,7 @@
   --color-hidraulico-suave:  #436a721f;
 
   --color-electrico:         var(--jk-electrico);
-  --color-electrico-suave:   #9a73291f;
+  --color-electrico-suave:   #5e4b7a1f;
 
   --color-equipos:        var(--jk-equipos);
   --color-mano:           var(--jk-mano);
@@ -597,4 +597,84 @@ app-paginador.paginador-rubros {
   border-radius: var(--radio);
   overflow: hidden;
   box-shadow: var(--sombra);
+}
+
+/* ══════════════════════════════════════
+   SUBCATEGORÍAS DESPLEGABLES (recogidas al entrar)
+══════════════════════════════════════ */
+.grupos-barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+  font-size: 13px;
+  color: var(--jk-suave);
+}
+.grupos-barra__acciones { display: flex; gap: 8px; }
+.btn-grupos {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 12px;
+  border: 1px solid var(--jk-borde-fuerte);
+  border-radius: 8px;
+  background: var(--jk-card);
+  color: var(--jk-texto);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-grupos:hover { background: var(--jk-acento-suave); }
+.btn-grupos mat-icon { font-size: 18px; width: 18px; height: 18px; }
+
+.categoria-seccion { margin-bottom: 12px; }
+
+.plegable-cat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 14px 16px 14px 12px;
+  background: var(--jk-card);
+  border: 1px solid var(--jk-borde);
+  border-radius: 10px;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+.plegable-cat * { cursor: pointer; }
+.plegable-cat:hover { background: var(--jk-acento-suave); }
+.plegable-cat:focus-visible { outline: 2px solid var(--jk-acento); outline-offset: 2px; }
+.plegable-cat--abierta { margin-bottom: 12px; box-shadow: var(--jk-sombra); }
+.plegable-cat__flecha { transition: transform 0.2s ease; color: var(--jk-suave); flex-shrink: 0; }
+.plegable-cat--abierta .plegable-cat__flecha { transform: rotate(180deg); }
+.plegable-cat__nombre { flex: 1; }
+.plegable-cat__contador {
+  font-family: var(--jk-font);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--jk-suave);
+  background: var(--jk-fila);
+  border: 1px solid var(--jk-borde);
+  border-radius: 999px;
+  padding: 3px 10px;
+  white-space: nowrap;
+}
+
+/* Jerarquía visual: subcategoría más compacta y sus rubros con sangría */
+.categoria-title.plegable-cat { font-size: 14px; letter-spacing: 0.4px; padding: 11px 14px 11px 10px; }
+.plegable-cat .plegable-cat__flecha { font-size: 20px; width: 20px; height: 20px; }
+.plegable-cat__contador { font-size: 11px; padding: 2px 9px; }
+.plegable-cat + .rubros-acordeon-lista {
+  margin-left: 26px;
+  padding-left: 16px;
+  border-left: 2px solid var(--jk-borde-fuerte);
+}
+@media (max-width: 640px) {
+  .plegable-cat + .rubros-acordeon-lista { margin-left: 10px; padding-left: 10px; }
 }

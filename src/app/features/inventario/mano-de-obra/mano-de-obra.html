@@ -19,14 +19,18 @@
   </div>
 
   <div class="inner">
-    <div class="layout-grid">
+    <div class="layout-grid" [class.layout-grid--completo]="!formAbierto">
       <div class="form-panel form-panel--mano">
-        <div class="form-panel__header">
+        <div class="form-panel__header plegable" role="button" tabindex="0" [class.plegable--abierto]="formAbierto" [attr.aria-expanded]="formAbierto"
+             [title]="formAbierto ? 'Clic para ocultar el formulario' : 'Clic para desplegar el formulario'"
+             (click)="alternarForm()" (keydown.enter)="alternarForm()">
           <mat-icon>{{ modoEdicion ? 'edit_note' : 'add_box' }}</mat-icon>
           <h3 class="form-panel__titulo">
             {{ modoEdicion ? 'Modificar Registro' : 'Registrar Mano de Obra' }}
           </h3>
+          <span class="plegable__accion">{{ formAbierto ? 'Ocultar' : 'Desplegar' }}<mat-icon class="plegable__flecha">expand_more</mat-icon></span>
         </div>
+        @if (formAbierto) {
         <div class="form-panel__body">
           <form [formGroup]="form" (ngSubmit)="guardar()">
 
@@ -35,6 +39,7 @@
                 <mat-icon>qr_code</mat-icon> Código
               </div>
               <input class="campo-input" formControlName="codigo" readonly>
+              <small class="leyenda">Se genera automáticamente.</small>
             </div>
 
             <div class="campo-grupo">
@@ -43,6 +48,7 @@
               </div>
               <input class="campo-input" formControlName="descripcion"
                      placeholder="Nombre del cargo o categoría...">
+              <small class="leyenda">Cargo o categoría ocupacional (ej. Peón, Albañil, Maestro de obra).</small>
             </div>
 
             <div class="form-grid-2">
@@ -52,6 +58,7 @@
                 </div>
                 <input class="campo-input" formControlName="unidad"
                        placeholder="hr, día...">
+                <small class="leyenda">Unidad de pago (ej. hora, día).</small>
               </div>
               <div class="campo-grupo">
                 <div class="campo-label">
@@ -59,6 +66,7 @@
                 </div>
                 <input class="campo-input" type="number"
                        formControlName="precio" placeholder="0.00">
+                <small class="leyenda">Valor por unidad (jornal u hora), en dólares.</small>
               </div>
             </div>
 
@@ -75,6 +83,7 @@
 
           </form>
         </div>
+        }
       </div>
 
       <div class="tabla-panel">
@@ -163,4 +172,4 @@
       </div>
     </div>
   </div>
-</div>
+</div>

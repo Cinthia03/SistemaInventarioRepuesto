@@ -53,11 +53,12 @@ interface Hallazgo {
   texto: string;
 }
 
+/** El costo directo del APU se guarda en cada rubro (costo_directo_total). */
 const SISTEMAS = [
-  { tabla: 'apus_rubros', nombre: 'Obra gris' },
-  { tabla: 'acabados_apus_rubros', nombre: 'Acabados' },
-  { tabla: 'hidraulico_apus_rubros', nombre: 'Hidráulico sanitario' },
-  { tabla: 'electrico_apus_rubros', nombre: 'Instalaciones eléctricas' }
+  { tabla: 'rubros', nombre: 'Obra gris' },
+  { tabla: 'acabados_rubros', nombre: 'Acabados' },
+  { tabla: 'hidraulico_rubros', nombre: 'Hidráulico sanitario' },
+  { tabla: 'electrico_rubros', nombre: 'Instalaciones eléctricas' }
 ];
 
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
@@ -132,7 +133,7 @@ export class ReportesEstrategicosComponent implements OnInit {
         leerTodo((d, h) => this.db.from('presupuestos').select('*').order('id').range(d, h)),
         leerTodo((d, h) => this.db.from('presupuesto_items').select('presupuesto_id, categoria_nombre, total').order('id').range(d, h)),
         leerTodo((d, h) => this.db.from('presupuesto_consumo').select('presupuesto_id, material_id, cantidad').order('id').range(d, h)),
-        ...SISTEMAS.map(s => leerTodo((d, h) => this.db.from(s.tabla).select('total_directo').order('id').range(d, h)))
+        ...SISTEMAS.map(s => leerTodo((d, h) => this.db.from(s.tabla).select('costo_directo_total').order('id').range(d, h)))
       ]);
       if (mat.error) this.error = mat.error.message;
       this.materiales = mat.data.map(m => ({ ...m, valor: Number(m.stock || 0) * Number(m.precio || 0) }));
@@ -140,7 +141,8 @@ export class ReportesEstrategicosComponent implements OnInit {
       this.presupuestos = pres.data.map(p => ({ ...p, fecha: new Date((p.fecha_presupuesto || p.creado_en || '').slice(0, 10) + 'T00:00:00') }));
       this.items = it.data;
       this.consumo = con.data;
-      this.apus = apus.map(a => a.data);
+      // Solo cuentan los rubros que ya tienen APU calculado (costo directo mayor a 0)
+      this.apus = apus.map(a => (a.data ?? []).filter((r: any) => Number(r.costo_directo_total) > 0));
 
       // Tendencia de precios (historial de inventario); si falla, el reporte sigue
       try {
@@ -215,7 +217,7 @@ export class ReportesEstrategicosComponent implements OnInit {
 
     this.apuPorSistema = SISTEMAS.map((s, i) => {
       const filas = this.apus[i] ?? [];
-      const t = filas.reduce((acc: number, f: any) => acc + Number(f.total_directo || 0), 0);
+      const t = filas.reduce((acc: number, f: any) => acc + Number(f.costo_directo_total || 0), 0);
       return { etiqueta: s.nombre, valor: filas.length ? t / filas.length : 0, cantidad: filas.length, detalle: `${filas.length} rubro(s) con APU` };
     });
     this.rubrosConApu = this.apuPorSistema.reduce((s, b) => s + (b.cantidad || 0), 0);

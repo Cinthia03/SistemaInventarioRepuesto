@@ -7,17 +7,15 @@ import { hoyIso } from '../../../shared/utilidades/exportar';
 import { ColumnaReporte, DefinicionReporte, TipoColumna, exportarExcel, imprimirReporte } from '../../../shared/utilidades/reporte';
 import { PaginadorComponent } from '../../../shared/components/paginador/paginador';
 import { Paginacion } from '../../../shared/components/paginador/paginacion';
-import { MontoCortoPipe, abreviar, exacto } from '../../../shared/utilidades/monto-corto.pipe';
+import { abreviar, exacto } from '../../../shared/utilidades/monto-corto.pipe';
+import { infoEstado } from '../../../presupuesto/fases/fases';
 import { leerTodo } from '../../../shared/utilidades/supabase-todo';
 
 /**
  * REPORTES OPERACIONALES
- * Información del día a día para bodega y compras:
- *  - Existencias de materiales y equipos (estado de stock, valor)
- *  - Tarifas vigentes de mano de obra
- *  - Reposición: qué comprar y cuánto cuesta llegar al stock objetivo
- *  - Materiales comprometidos por los presupuestos
- *  - Presupuestos registrados (costo por m², rubros)
+ * Generador de reportes del día a día: se elige el reporte, se filtra y se
+ * exporta a Excel o se imprime. La pantalla muestra solo lo que sale en el
+ * reporte (parámetros + tabla), sin indicadores ni gráficos adicionales.
  */
 
 type Pestana = 'materiales' | 'equipos' | 'mano_obra' | 'reposicion' | 'consumo' | 'presupuestos';
@@ -34,14 +32,6 @@ interface ColumnaVista {
   ancho?: number;
 }
 
-interface Kpi {
-  icono: string;
-  clase: string;
-  valor: string;
-  exacto?: string;
-  etiqueta: string;
-}
-
 /** Fila genérica de las tablas (cada pestaña usa campos distintos). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Fila = any;
@@ -49,7 +39,7 @@ type Fila = any;
 @Component({
   selector: 'app-reportes-operacionales',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, PaginadorComponent, MontoCortoPipe],
+  imports: [CommonModule, FormsModule, MatIconModule, PaginadorComponent],
   templateUrl: './operacionales.html',
   styleUrls: ['../../../shared/estilos/pagina-admin.css', './operacionales.css']
 })
@@ -58,15 +48,14 @@ export class ReportesOperacionalesComponent implements OnInit {
   private readonly db = inject(SupabaseService).supabase;
 
   readonly pag = new Paginacion();
-  readonly fechaReporte = new Date();
 
   readonly pestanas: { id: Pestana; nombre: string; icono: string; ayuda: string }[] = [
-    { id: 'materiales', nombre: 'Materiales', icono: 'inventory', ayuda: 'Existencias, estado y valor de los materiales en bodega.' },
-    { id: 'equipos', nombre: 'Equipos', icono: 'construction', ayuda: 'Existencias, estado y valor de equipos y herramientas.' },
+    { id: 'materiales', nombre: 'Materiales', icono: 'inventory', ayuda: 'Existencias y valor de los materiales en bodega.' },
+    { id: 'equipos', nombre: 'Equipos', icono: 'construction', ayuda: 'Existencias y valor de equipos y herramientas.' },
     { id: 'mano_obra', nombre: 'Mano de obra', icono: 'engineering', ayuda: 'Tarifas vigentes por categoría laboral.' },
-    { id: 'reposicion', nombre: 'Reposición', icono: 'shopping_cart', ayuda: 'Ítems bajo el stock mínimo: cantidad a comprar para llegar al stock objetivo y su costo estimado.' },
-    { id: 'consumo', nombre: 'Comprometido en presupuestos', icono: 'assignment_turned_in', ayuda: 'Materiales que los presupuestos guardados descontaron del inventario.' },
-    { id: 'presupuestos', nombre: 'Presupuestos', icono: 'request_quote', ayuda: 'Presupuestos registrados con su costo directo, indirecto, total y costo por m².' },
+    { id: 'reposicion', nombre: 'Reposición', icono: 'shopping_cart', ayuda: 'Ítems bajo el stock mínimo y cantidad a comprar para llegar al stock objetivo.' },
+    { id: 'consumo', nombre: 'Comprometido', icono: 'assignment_turned_in', ayuda: 'Materiales descontados del inventario por los presupuestos guardados.' },
+    { id: 'presupuestos', nombre: 'Presupuestos', icono: 'request_quote', ayuda: 'Presupuestos registrados con sus costos y estado.' },
   ];
 
   pestana: Pestana = 'materiales';
@@ -83,15 +72,12 @@ export class ReportesOperacionalesComponent implements OnInit {
   private manoObra: Fila[] = [];
   private consumo: Fila[] = [];
   private presupuestos: Fila[] = [];
-  private conteos: Record<Pestana, number> = { materiales: 0, equipos: 0, mano_obra: 0, reposicion: 0, consumo: 0, presupuestos: 0 };
 
   // Vista
   columnas: ColumnaVista[] = [];
   base: Fila[] = [];
   filas: Fila[] = [];
   categorias: string[] = [];
-  kpis: Kpi[] = [];
-  porCategoria: { etiqueta: string; valor: number; cantidad: number }[] = [];
 
   busqueda = '';
   filtroCategoria = '';
@@ -172,6 +158,7 @@ export class ReportesOperacionalesComponent implements OnInit {
           total,
           m2: area > 0 ? total / area : null,
           rubros: rubros.get(Number(x.id)) || 0,
+          categoria: infoEstado(x.estado).etiqueta,
         };
       }).sort((a, b) => (b.fecha as string).localeCompare(a.fecha));
 
@@ -227,17 +214,14 @@ export class ReportesOperacionalesComponent implements OnInit {
     return this.pestana === 'materiales' || this.pestana === 'equipos' || this.pestana === 'reposicion';
   }
 
-  contador(p: Pestana): number {
-    return this.conteos[p];
+  /** En presupuestos el filtro de "categoría" es el estado del presupuesto. */
+  get etiquetaCategoria(): string {
+    return this.pestana === 'presupuestos' ? 'Estado' : 'Categoría';
   }
 
   private prepararVista(reiniciarPagina = true) {
     const conEstado = (lista: Fila[]) => lista.map(i => ({ ...i, valor: (i.stock ?? 0) * i.precio, estado: this.estado(i) }));
     const rep = this.reposicion();
-    this.conteos = {
-      materiales: this.materiales.length, equipos: this.equipos.length, mano_obra: this.manoObra.length,
-      reposicion: rep.length, consumo: this.consumo.length, presupuestos: this.presupuestos.length,
-    };
 
     switch (this.pestana) {
       case 'materiales':
@@ -249,19 +233,18 @@ export class ReportesOperacionalesComponent implements OnInit {
           { clave: 'categoria', titulo: 'Categoría', tipo: 'texto', ancho: 20 },
           { clave: 'unidad', titulo: 'Unidad', tipo: 'texto', ancho: 9 },
           { clave: 'precio', titulo: 'Precio unit.', tipo: 'moneda', corto: true },
-          { clave: 'stock', titulo: 'Stock', tipo: 'numero', corto: true, total: true },
+          { clave: 'stock', titulo: 'Stock', tipo: 'numero', corto: true },
           { clave: 'valor', titulo: 'Valor en bodega', tipo: 'moneda', corto: true, total: true },
           { clave: 'estado', titulo: 'Estado', tipo: 'estado', ancho: 12 },
         ];
         break;
       case 'mano_obra':
-        this.base = this.manoObra.map(i => ({ ...i, jornada: i.precio * 8 }));
+        this.base = this.manoObra;
         this.columnas = [
           { clave: 'codigo', titulo: 'Código', tipo: 'texto', ancho: 12 },
           { clave: 'descripcion', titulo: 'Categoría laboral', tipo: 'texto', ancho: 40 },
           { clave: 'unidad', titulo: 'Unidad', tipo: 'texto', ancho: 10 },
           { clave: 'precio', titulo: 'Tarifa', tipo: 'moneda' },
-          { clave: 'jornada', titulo: 'Jornada (8 h)', tipo: 'moneda' },
         ];
         break;
       case 'reposicion':
@@ -272,20 +255,20 @@ export class ReportesOperacionalesComponent implements OnInit {
           { clave: 'descripcion', titulo: 'Descripción', tipo: 'texto', ancho: 38 },
           { clave: 'unidad', titulo: 'Unidad', tipo: 'texto', ancho: 9 },
           { clave: 'stock', titulo: 'Stock', tipo: 'numero', corto: true },
-          { clave: 'faltante', titulo: 'A comprar', tipo: 'numero', corto: true, total: true },
+          { clave: 'faltante', titulo: 'A comprar', tipo: 'numero', corto: true },
           { clave: 'precio', titulo: 'Precio unit.', tipo: 'moneda', corto: true },
           { clave: 'costo', titulo: 'Costo estimado', tipo: 'moneda', corto: true, total: true },
           { clave: 'estado', titulo: 'Estado', tipo: 'estado', ancho: 12 },
         ];
         break;
       case 'consumo':
-        this.base = this.consumo.map(i => ({ ...i, cobertura: i.cantidad > 0 ? (i.stock / i.cantidad) * 100 : null }));
+        this.base = this.consumo;
         this.columnas = [
           { clave: 'codigo', titulo: 'Código', tipo: 'texto', ancho: 12 },
           { clave: 'descripcion', titulo: 'Material', tipo: 'texto', ancho: 38 },
           { clave: 'unidad', titulo: 'Unidad', tipo: 'texto', ancho: 9 },
           { clave: 'presupuestos', titulo: 'Presupuestos', tipo: 'numero' },
-          { clave: 'cantidad', titulo: 'Cantidad comprometida', tipo: 'numero', corto: true, total: true },
+          { clave: 'cantidad', titulo: 'Cantidad comprometida', tipo: 'numero', corto: true },
           { clave: 'stock', titulo: 'Stock disponible', tipo: 'numero', corto: true },
           { clave: 'valor', titulo: 'Valor comprometido', tipo: 'moneda', corto: true, total: true },
         ];
@@ -296,7 +279,7 @@ export class ReportesOperacionalesComponent implements OnInit {
           { clave: 'fecha', titulo: 'Fecha', tipo: 'fecha', ancho: 12 },
           { clave: 'descripcion', titulo: 'Proyecto', tipo: 'texto', ancho: 36 },
           { clave: 'codigo', titulo: 'Nº trámite', tipo: 'texto', ancho: 14 },
-          { clave: 'rubros', titulo: 'Rubros', tipo: 'numero' },
+          { clave: 'categoria', titulo: 'Estado', tipo: 'texto', ancho: 14 },
           { clave: 'area', titulo: 'Área m²', tipo: 'numero', corto: true },
           { clave: 'directo', titulo: 'Costo directo', tipo: 'moneda', corto: true, total: true },
           { clave: 'indirecto', titulo: 'Indirecto', tipo: 'moneda', corto: true, total: true },
@@ -307,8 +290,6 @@ export class ReportesOperacionalesComponent implements OnInit {
     }
 
     this.categorias = Array.from(new Set(this.base.map(i => i.categoria).filter(Boolean))).sort() as string[];
-    this.kpis = this.calcularKpis();
-    this.porCategoria = this.calcularPorCategoria();
     this.aplicarFiltros(reiniciarPagina);
   }
 
@@ -373,87 +354,6 @@ export class ReportesOperacionalesComponent implements OnInit {
     return c.tipo === 'moneda' || c.tipo === 'numero' || c.tipo === 'porcentaje';
   }
 
-  // ── KPIs ─────────────────────────────────────
-  private calcularKpis(): Kpi[] {
-    const B = this.base;
-    const k = (icono: string, clase: string, valor: string, etiqueta: string, exactoTxt?: string): Kpi => ({ icono, clase, valor, etiqueta, exacto: exactoTxt });
-    const suma = (clave: string) => B.reduce((s, f) => s + (Number(f[clave]) || 0), 0);
-    switch (this.pestana) {
-      case 'materiales':
-      case 'equipos': {
-        const valor = suma('valor');
-        return [
-          k('inventory_2', '', exacto(B.length, '', 'cantidad'), 'Ítems registrados'),
-          k('paid', 'kpi__icono--acento', abreviar(valor, '$ '), 'Valor en bodega', exacto(valor, '$ ')),
-          k('check_circle', 'kpi__icono--ok', String(B.filter(i => i.estado === 'normal').length), 'Stock normal'),
-          k('trending_down', 'kpi__icono--info', String(B.filter(i => i.estado === 'bajo').length), `Stock bajo (< ${this.stockMinimo})`),
-          k('remove_shopping_cart', 'kpi__icono--peligro', String(B.filter(i => i.estado === 'agotado').length), 'Agotados'),
-        ];
-      }
-      case 'mano_obra': {
-        const t = B.map(i => i.precio).filter(x => x > 0);
-        const prom = t.length ? t.reduce((a, b) => a + b, 0) / t.length : 0;
-        return [
-          k('engineering', '', String(B.length), 'Categorías laborales'),
-          k('functions', 'kpi__icono--acento', exacto(prom, '$ '), 'Tarifa promedio'),
-          k('arrow_downward', 'kpi__icono--ok', exacto(t.length ? Math.min(...t) : 0, '$ '), 'Tarifa mínima'),
-          k('arrow_upward', 'kpi__icono--info', exacto(t.length ? Math.max(...t) : 0, '$ '), 'Tarifa máxima'),
-        ];
-      }
-      case 'reposicion': {
-        const costo = suma('costo');
-        return [
-          k('shopping_cart', 'kpi__icono--acento', String(B.length), 'Ítems por reponer'),
-          k('remove_shopping_cart', 'kpi__icono--peligro', String(B.filter(i => i.estado === 'agotado').length), 'Agotados'),
-          k('inventory', '', String(B.filter(i => i.tipo === 'Material').length), 'Materiales'),
-          k('construction', '', String(B.filter(i => i.tipo === 'Equipo').length), 'Equipos'),
-          k('paid', 'kpi__icono--info', abreviar(costo, '$ '), 'Costo estimado de compra', exacto(costo, '$ ')),
-        ];
-      }
-      case 'consumo': {
-        const valor = suma('valor');
-        const sinCobertura = B.filter(i => i.stock <= 0).length;
-        return [
-          k('inventory', '', String(B.length), 'Materiales comprometidos'),
-          k('request_quote', 'kpi__icono--info', String(new Set(this.presupuestos.map(p => p.descripcion)).size), 'Presupuestos guardados'),
-          k('paid', 'kpi__icono--acento', abreviar(valor, '$ '), 'Valor comprometido', exacto(valor, '$ ')),
-          k('warning', 'kpi__icono--peligro', String(sinCobertura), 'Materiales ya sin stock'),
-        ];
-      }
-      case 'presupuestos': {
-        const total = suma('total');
-        const conArea = B.filter(i => i.m2);
-        const m2 = conArea.length ? conArea.reduce((s, i) => s + i.m2, 0) / conArea.length : 0;
-        return [
-          k('request_quote', '', String(B.length), 'Presupuestos registrados'),
-          k('paid', 'kpi__icono--acento', abreviar(total, '$ '), 'Monto total', exacto(total, '$ ')),
-          k('functions', 'kpi__icono--info', abreviar(B.length ? total / B.length : 0, '$ '), 'Promedio por presupuesto', exacto(B.length ? total / B.length : 0, '$ ')),
-          k('square_foot', 'kpi__icono--ok', m2 ? abreviar(m2, '$ ') : '—', 'Costo promedio por m²', m2 ? exacto(m2, '$ ') : ''),
-        ];
-      }
-      default:
-        return [];
-    }
-  }
-
-  private calcularPorCategoria() {
-    if (this.pestana !== 'materiales' && this.pestana !== 'equipos') return [];
-    const m = new Map<string, { valor: number; cantidad: number }>();
-    this.base.forEach(i => {
-      const c = i.categoria || 'Sin categoría';
-      const x = m.get(c) ?? { valor: 0, cantidad: 0 };
-      x.valor += i.valor;
-      x.cantidad += 1;
-      m.set(c, x);
-    });
-    return [...m.entries()].map(([etiqueta, x]) => ({ etiqueta, ...x })).sort((a, b) => b.valor - a.valor).slice(0, 8);
-  }
-
-  anchoBarra(v: number): number {
-    const max = Math.max(1, ...this.porCategoria.map(c => c.valor));
-    return Math.max(v > 0 ? 1.5 : 0, (v / max) * 100);
-  }
-
   // ── Exportar / imprimir ──────────────────────
   private reporte(): DefinicionReporte<Fila> {
     const info = this.infoPestana;
@@ -469,16 +369,14 @@ export class ReportesOperacionalesComponent implements OnInit {
       titulo: `Reporte operacional · ${info.nombre}`,
       subtitulo: info.ayuda,
       archivo: `reporte-operacional-${this.pestana}-${hoyIso()}`,
+      // Solo los parámetros que el usuario aplicó
       filtros: [
-        { etiqueta: 'Búsqueda', valor: this.busqueda },
-        ...(this.categorias.length ? [{ etiqueta: 'Categoría', valor: this.filtroCategoria }] : []),
-        ...(this.tieneEstado ? [
-          { etiqueta: 'Estado', valor: this.filtroEstado ? this.etiquetaEstado(this.filtroEstado) : '' },
-          { etiqueta: 'Stock mínimo', valor: String(this.stockMinimo) },
-        ] : []),
+        ...(this.busqueda.trim() ? [{ etiqueta: 'Búsqueda', valor: this.busqueda.trim() }] : []),
+        ...(this.filtroCategoria ? [{ etiqueta: this.etiquetaCategoria, valor: this.filtroCategoria }] : []),
+        ...(this.tieneEstado && this.filtroEstado ? [{ etiqueta: 'Estado', valor: this.etiquetaEstado(this.filtroEstado) }] : []),
+        ...(this.tieneEstado ? [{ etiqueta: 'Stock mínimo', valor: String(this.stockMinimo) }] : []),
         ...(this.pestana === 'reposicion' ? [{ etiqueta: 'Stock objetivo', valor: String(this.stockObjetivo) }] : []),
       ],
-      resumen: this.kpis.map(k => ({ etiqueta: k.etiqueta, valor: k.valor })),
       columnas,
       filas: this.filas,
     };

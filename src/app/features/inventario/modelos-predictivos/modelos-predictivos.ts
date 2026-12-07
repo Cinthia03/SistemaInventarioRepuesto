@@ -95,6 +95,8 @@ export class ModelosPredictivos implements OnInit {
   graficoStock: Grafico | null = null;
   graficoPrecio: Grafico | null = null;
   puntoManual = { fecha: '', stock: null as number | null, precio: null as number | null };
+  /** Formulario "Agregar dato histórico" desplegable (oculto al entrar). */
+  puntoAbierto = false;
   guardandoPunto = false;
 
   ngOnInit(): void {

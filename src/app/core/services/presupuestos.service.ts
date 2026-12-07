@@ -1,7 +1,8 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { from, Observable, map, switchMap, of } from 'rxjs';
 import { SupabaseService } from './supabase.service';
 import { empresaActual } from './empresa';
+import { AuditoriaService } from './auditoria.service';
 
 export interface PresupuestoItemGuardado {
   categoria_clave: string;
@@ -42,6 +43,10 @@ export interface PresupuestoResumen {
   porcentaje_indirecto?: number | null;
   costo_directo?: number | null;
   costo_indirecto?: number | null;
+  /** Fase: BORRADOR, RECHAZADO, APROBADO, EN_EJECUCION o CERRADO (sql/PRESUPUESTO_FASES.sql). */
+  estado?: string | null;
+  version?: number | null;
+  presupuesto_origen_id?: number | null;
 }
 
 export interface PresupuestoDetalle extends PresupuestoResumen {
@@ -76,6 +81,10 @@ const esFuncionInexistente = (error: any) =>
 
 const traducirError = (error: any): ErrorPresupuesto => {
   const msg: string = error?.message || String(error || '');
+  if (msg.includes('PRESUPUESTO_BLOQUEADO')) {
+    return new ErrorPresupuesto('otro', msg.replace(/^.*PRESUPUESTO_BLOQUEADO:\s*/, '')
+      .replace('Para corregirlo, devuélvalo a elaboración desde Aprobación.', 'Para ajustarlo, cree una copia.'));
+  }
   if (msg.includes('STOCK_INSUFICIENTE')) {
     return new ErrorPresupuesto('stock', msg.replace(/^.*STOCK_INSUFICIENTE:\s*/, ''));
   }
@@ -93,6 +102,9 @@ const traducirError = (error: any): ErrorPresupuesto => {
   providedIn: 'root'
 })
 export class PresupuestosService {
+
+  /** Guardar o eliminar un presupuesto mueve el stock: queda en la bitácora (Actividad reciente de Inventario). */
+  private readonly auditoria = inject(AuditoriaService);
 
   constructor(private supabaseService: SupabaseService) {}
 
@@ -126,6 +138,10 @@ export class PresupuestosService {
           console.error('Error al guardar el presupuesto:', error);
           throw traducirError(error);
         }
+        const materiales = consumo.filter(c => Number(c.cantidad) > 0).length;
+        this.auditoria.registrar(id ? 'EDITAR' : 'CREAR', 'PRESUPUESTO',
+          `Presupuesto "${cabecera.nombre}" ${id ? 'actualizado' : 'guardado'}` +
+          (materiales ? `: stock ajustado en ${materiales} material(es)` : ''));
         return Number(data);
       })
     );
@@ -220,6 +236,7 @@ export class PresupuestosService {
           console.error('Error al eliminar el presupuesto:', error);
           throw traducirError(error);
         }
+        this.auditoria.registrar('ELIMINAR', 'PRESUPUESTO', `Presupuesto #${presupuestoId} eliminado: su consumo volvió al inventario`);
       })
     );
   }

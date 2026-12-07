@@ -1,0 +1,184 @@
+<div class="pagina">
+
+  <header class="encabezado">
+    <div class="encabezado__izq">
+      <div class="encabezado__icono"><mat-icon>assignment_turned_in</mat-icon></div>
+      <div>
+        <span class="miga">Procesos · Presupuesto</span>
+        <h1>Cierre y liquidación</h1>
+        <p>Recepción de la obra, verificación final y liquidación económica: presupuestado frente a ejecutado</p>
+      </div>
+    </div>
+    <div class="encabezado__acciones">
+      <label class="selector-fase">
+        <mat-icon>request_quote</mat-icon>
+        <select [ngModel]="seleccionadoId" (ngModelChange)="seleccionar($event)" aria-label="Presupuesto">
+          <option [ngValue]="null">— Seleccione un presupuesto —</option>
+          @if (porCerrar.length) {
+            <optgroup label="Por cerrar">
+              @for (p of porCerrar; track p.id) {
+                <option [ngValue]="p.id">{{ p.nombre }} ({{ infoEstado(p.estado).etiqueta }})</option>
+              }
+            </optgroup>
+          }
+          @if (cerrados.length) {
+            <optgroup label="Cerrados">
+              @for (p of cerrados; track p.id) { <option [ngValue]="p.id">{{ p.nombre }}</option> }
+            </optgroup>
+          }
+        </select>
+      </label>
+      @if (resumen) {
+        <button type="button" class="btn btn--fantasma" (click)="exportar()"><mat-icon>table_view</mat-icon> Excel</button>
+        <button type="button" class="btn btn--fantasma" (click)="imprimir()"><mat-icon>print</mat-icon> Imprimir</button>
+      }
+    </div>
+  </header>
+
+  <app-flujo-fases actual="PROC_PRES_CIERRE" />
+
+  @if (error) {
+    <div class="mensaje mensaje--error"><mat-icon>error_outline</mat-icon> {{ error }}</div>
+  }
+
+  @if (cargando) {
+    <div class="cargando">Cargando presupuestos…</div>
+  } @else if (!presupuesto) {
+    <div class="panel vacio-fase">
+      <mat-icon>{{ presupuestos.length ? 'touch_app' : 'pending_actions' }}</mat-icon>
+      <strong>{{ presupuestos.length ? 'Seleccione un presupuesto' : 'No hay obras para cerrar' }}</strong>
+      <span>{{ presupuestos.length
+        ? 'Elija arriba la obra que desea liquidar o consultar.'
+        : 'Solo se cierran presupuestos aprobados o en ejecución.' }}</span>
+    </div>
+  } @else {
+    @if (cargandoDetalle) {
+      <div class="cargando">Calculando liquidación…</div>
+    }
+    @if (!cargandoDetalle) { @if (resumen; as r) { @if (presupuesto; as p) {
+
+      @if (cerrado) {
+        <div class="mensaje mensaje--ok">
+          <mat-icon>verified</mat-icon>
+          <span><strong>Obra cerrada</strong> por {{ p.cerrado_por || '—' }} el {{ p.fecha_cierre | date:'dd/MM/yyyy HH:mm' }}
+            · recepción {{ p.fecha_recepcion | date:'dd/MM/yyyy' }}</span>
+        </div>
+      }
+
+      <!-- LIQUIDACIÓN: INDICADORES -->
+      <div class="kpis">
+        <div class="kpi" [title]="exacto(p.total, '$ ')">
+          <div class="kpi__icono"><mat-icon>request_quote</mat-icon></div>
+          <div><div class="kpi__valor">{{ p.total | montoCorto:'$ ' }}</div><div class="kpi__label">Presupuesto aprobado (total)</div></div>
+        </div>
+        <div class="kpi" [title]="exacto(liquidacionTotal, '$ ')">
+          <div class="kpi__icono kpi__icono--acento"><mat-icon>receipt_long</mat-icon></div>
+          <div>
+            <div class="kpi__valor">{{ liquidacionTotal | montoCorto:'$ ' }}</div>
+            <div class="kpi__label">Liquidación final (costo real + {{ (p.porcentaje_indirecto || 0) * 100 | number:'1.0-2' }} % indirectos)</div>
+          </div>
+        </div>
+        <div class="kpi" [title]="exacto(diferenciaFinal, '$ ')">
+          <div class="kpi__icono" [class.kpi__icono--ok]="diferenciaFinal >= 0" [class.kpi__icono--peligro]="diferenciaFinal < 0">
+            <mat-icon>{{ diferenciaFinal >= 0 ? 'savings' : 'warning' }}</mat-icon>
+          </div>
+          <div>
+            <div class="kpi__valor">{{ diferenciaFinal | montoCorto:'$ ' }}</div>
+            <div class="kpi__label">{{ diferenciaFinal >= 0 ? 'Saldo a favor (menos de lo presupuestado)' : 'Sobrecosto sobre lo presupuestado' }}</div>
+          </div>
+        </div>
+        <div class="kpi">
+          <div class="kpi__icono kpi__icono--info"><mat-icon>construction</mat-icon></div>
+          <div>
+            <div class="kpi__valor">{{ r.avanceFisico | number:'1.1-1' }} %</div>
+            <div class="kpi__label">Avance físico · {{ adicionales }} adicional(es) · {{ noEjecutados }} sin ejecutar</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="layout-fase layout-fase--cierre">
+        <!-- LIQUIDACIÓN POR RUBRO -->
+        <section class="panel">
+          <div class="panel__cabecera">
+            <h2 class="panel__titulo"><mat-icon>receipt_long</mat-icon> Liquidación por rubro</h2>
+          </div>
+          <div class="tabla-scroll">
+            <table class="tabla">
+              <thead>
+                <tr><th>Rubro</th><th class="num">Presup.</th><th class="num">Ejecutado</th><th class="num">Diferencia</th>
+                  <th class="num">Valor presup.</th><th class="num">Costo real</th><th class="num">Saldo</th></tr>
+              </thead>
+              <tbody>
+                @for (f of pag.aplicar(r.filas); track f.item.id) {
+                  <tr>
+                    <td><div class="fuerte">{{ f.item.rubro_codigo }} · {{ f.item.rubro_descripcion }}</div><div class="sub">{{ f.item.unidad_medida || 'u' }}</div></td>
+                    <td class="num">{{ f.item.cantidad | number:'1.0-2' }}</td>
+                    <td class="num">{{ f.cantidadEjecutada | number:'1.0-2' }}</td>
+                    <td class="num">
+                      @if (diferenciaCantidad(f) > 0.0001) { <span class="chip chip--alerta" title="Obra adicional">+{{ diferenciaCantidad(f) | number:'1.0-2' }}</span> }
+                      @else if (diferenciaCantidad(f) < -0.0001) { <span class="chip chip--info" title="No ejecutado">{{ diferenciaCantidad(f) | number:'1.0-2' }}</span> }
+                      @else { <span class="chip chip--ok">0</span> }
+                    </td>
+                    <td class="num" [title]="exacto(f.item.total, '$ ')">{{ f.item.total | montoCorto:'$ ' }}</td>
+                    <td class="num fuerte" [title]="exacto(f.costoReal, '$ ')">{{ f.costoReal | montoCorto:'$ ' }}</td>
+                    <td class="num" [class.texto-peligro]="saldo(f) < 0" [title]="exacto(saldo(f), '$ ')">{{ saldo(f) | montoCorto:'$ ' }}</td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td>Total costo directo</td><td></td><td></td><td></td>
+                  <td class="num">{{ r.presupuestado | montoCorto:'$ ' }}</td>
+                  <td class="num">{{ r.costoReal | montoCorto:'$ ' }}</td>
+                  <td class="num">{{ r.presupuestado - r.costoReal | montoCorto:'$ ' }}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <app-paginador [p]="pag" [total]="r.filas.length" etiqueta="rubros" />
+        </section>
+
+        <!-- RECEPCIÓN DE OBRA -->
+        <section class="panel">
+          <div class="panel__cabecera">
+            <h2 class="panel__titulo"><mat-icon>fact_check</mat-icon> Recepción de la obra</h2>
+          </div>
+          <form class="panel__cuerpo form" (ngSubmit)="cerrar()" autocomplete="off">
+            @for (pt of puntos; track pt.clave) {
+              <label class="check check--cierre">
+                <input type="checkbox" [name]="pt.clave" [(ngModel)]="form[pt.clave]" [disabled]="cerrado || soloLectura" />
+                <span>{{ pt.titulo }}@if (pt.obligatorio) {<b class="obligatorio" title="Obligatorio para cerrar"> *</b>}</span>
+              </label>
+              <small class="leyenda leyenda--check">{{ pt.ayuda }}</small>
+            }
+            <label class="campo">
+              <span>Fecha de recepción</span>
+              <input class="control" type="date" name="fecha_recepcion" [(ngModel)]="form.fecha_recepcion" [disabled]="cerrado || soloLectura" />
+              <small class="leyenda">Día en que el cliente recibió la obra.</small>
+            </label>
+            <label class="campo">
+              <span>Observaciones de cierre</span>
+              <textarea class="control" rows="3" name="observacion_cierre" [(ngModel)]="form.observacion_cierre" [disabled]="cerrado || soloLectura"
+                        placeholder="ej. Se entregó con garantía de 1 año en impermeabilización"></textarea>
+              <small class="leyenda">Opcional: garantías, retenciones, acuerdos finales con el cliente.</small>
+            </label>
+            @if (!soloLectura) {
+              @if (!cerrado) {
+                <div class="form__acciones">
+                  <button type="submit" class="btn btn--primario" [disabled]="procesando">
+                    <mat-icon>lock</mat-icon> {{ procesando ? 'Cerrando…' : 'Cerrar presupuesto' }}
+                  </button>
+                </div>
+                @if (faltanObligatorios.length) {
+                  <p class="nota-fase"><mat-icon>info</mat-icon> Marque los puntos obligatorios (*) para poder cerrar.</p>
+                }
+              } @else {
+                <p class="nota-fase"><mat-icon>lock</mat-icon> Obra cerrada: el presupuesto y su liquidación ya no se modifican.</p>
+              }
+            }
+          </form>
+        </section>
+      </div>
+    } } }
+  }
+</div>

@@ -22,3 +22,7 @@
 .fila--editando td { background: var(--jk-acento-suave) !important; }
 
 .control--bloqueado { background: var(--jk-fila); color: var(--jk-suave); cursor: not-allowed; }
+
+/* Acción no permitida (ej. eliminar el rol Administrador): visible pero atenuada */
+.btn-icono--protegido { opacity: 0.4; }
+.btn-icono--protegido:hover { opacity: 0.7; }

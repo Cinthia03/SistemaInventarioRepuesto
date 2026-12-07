@@ -1,0 +1,195 @@
+<div class="pagina">
+
+  <header class="encabezado">
+    <div class="encabezado__izq">
+      <div class="encabezado__icono"><mat-icon>calendar_month</mat-icon></div>
+      <div>
+        <span class="miga">Procesos · Presupuesto</span>
+        <h1>Cronograma valorado</h1>
+        <p>Cuándo se ejecuta cada capítulo de la obra y cuánto dinero se necesita cada mes</p>
+      </div>
+    </div>
+    <div class="encabezado__acciones">
+      <label class="selector-fase">
+        <mat-icon>request_quote</mat-icon>
+        <select [ngModel]="seleccionadoId" (ngModelChange)="seleccionar($event)" aria-label="Presupuesto">
+          <option [ngValue]="null">— Seleccione un presupuesto —</option>
+          @for (p of presupuestos; track p.id) {
+            <option [ngValue]="p.id">{{ p.nombre }}{{ p.numero_tramite ? ' · ' + p.numero_tramite : '' }} ({{ infoEstado(p.estado).etiqueta }})</option>
+          }
+        </select>
+      </label>
+      @if (capitulos.length) {
+        <button type="button" class="btn btn--fantasma" (click)="exportar()"><mat-icon>table_view</mat-icon> Excel</button>
+        <button type="button" class="btn btn--fantasma" (click)="imprimir()"><mat-icon>print</mat-icon> Imprimir</button>
+      }
+    </div>
+  </header>
+
+  @if (error) {
+    <div class="mensaje mensaje--error"><mat-icon>error_outline</mat-icon> {{ error }}</div>
+  }
+
+  @if (cargando) {
+    <div class="cargando">Cargando presupuestos…</div>
+  } @else if (!presupuesto) {
+    <div class="panel vacio-fase">
+      <mat-icon>{{ presupuestos.length ? 'touch_app' : 'pending_actions' }}</mat-icon>
+      <strong>{{ presupuestos.length ? 'Seleccione un presupuesto' : 'No hay presupuestos guardados' }}</strong>
+      <span>{{ presupuestos.length ? 'Elija arriba el presupuesto cuyo cronograma desea ver o programar.' : 'Primero guarde un presupuesto en Elaboración.' }}</span>
+    </div>
+  } @else if (cargandoDetalle) {
+    <div class="cargando">Cargando capítulos…</div>
+  } @else if (!capitulos.length) {
+    <div class="panel vacio-fase">
+      <mat-icon>playlist_remove</mat-icon>
+      <strong>El presupuesto no tiene rubros</strong>
+      <span>Agregue rubros en Elaboración para poder programarlos.</span>
+    </div>
+  } @else {
+
+    <!-- PARÁMETROS -->
+    <section class="panel">
+      <div class="panel__cuerpo crono-param">
+        <label class="campo">
+          <span>Inicio de la obra</span>
+          <input class="control" type="date" [ngModel]="inicio" (ngModelChange)="cambiarInicioObra($event)" [disabled]="!editable" />
+          <small class="leyenda">Con esta fecha se nombran los meses del cronograma.</small>
+        </label>
+        <div class="crono-dato"><small>Duración de la obra</small><strong>{{ duracionObra }} semanas</strong><span>≈ {{ duracionObra / 4 | number:'1.0-1' }} meses</span></div>
+        <div class="crono-dato"><small>Fin estimado</small><strong>{{ fechaFin ? (fechaFin | date:'dd/MM/yyyy') : '—' }}</strong></div>
+        <div class="crono-dato" [title]="exacto(granTotal, '$ ')"><small>Costo de la obra</small><strong>{{ granTotal | montoCorto:'$ ' }}</strong><span>directo + {{ pctIndirecto | number:'1.0-2' }} % indirectos</span></div>
+        @if (editable) {
+          <div class="crono-acciones">
+            <button type="button" class="btn btn--claro" (click)="sugerirProgramacion()"><mat-icon>auto_fix_high</mat-icon> Sugerir</button>
+            <button type="button" class="btn btn--primario" [disabled]="guardando || !cambios" (click)="guardar()">
+              <mat-icon>save</mat-icon> {{ guardando ? 'Guardando…' : 'Guardar cronograma' }}
+            </button>
+          </div>
+        }
+      </div>
+      @if (!editable) {
+        <p class="nota-fase crono-nota"><mat-icon>lock</mat-icon>
+          {{ soloLectura ? 'Su rol solo permite consultar el cronograma.' : 'Presupuesto ' + infoEstado(presupuesto?.estado).etiqueta.toLowerCase() + ': el cronograma es de solo lectura. Para cambiarlo, cree una copia del presupuesto.' }}</p>
+      } @else if (esSugerido) {
+        <p class="nota-fase crono-nota"><mat-icon>info</mat-icon> Este presupuesto aún no tiene cronograma: se muestra uno sugerido. Ajuste la semana de inicio y la duración de cada capítulo y pulse Guardar.</p>
+      } @else if (cambios) {
+        <p class="nota-fase crono-nota"><mat-icon>edit</mat-icon> Hay cambios sin guardar.</p>
+      }
+    </section>
+
+    <!-- CRONOGRAMA -->
+    <section class="panel">
+      <div class="panel__cabecera">
+        <h2 class="panel__titulo"><mat-icon>view_timeline</mat-icon> Cronograma valorado</h2>
+        <div class="cabecera-der">
+          <button type="button" class="btn btn--claro btn--chico" (click)="desplegarTodos()"><mat-icon>unfold_more</mat-icon> Ver rubros</button>
+          <button type="button" class="btn btn--claro btn--chico" (click)="recogerTodos()"><mat-icon>unfold_less</mat-icon> Ocultar rubros</button>
+        </div>
+      </div>
+      @if (editable) {
+        <p class="crono-ayuda"><mat-icon>touch_app</mat-icon> Cambie la semana de inicio y la duración en las columnas, o haga clic en una semana de la barra para que el capítulo empiece ahí.</p>
+      }
+
+      <div class="crono-scroll">
+        <table class="crono">
+          <thead>
+            <tr>
+              <th rowspan="2" class="fija fija--cod">Cód.</th>
+              <th rowspan="2" class="fija fija--nom">Rubros</th>
+              <th rowspan="2" class="num">Monto</th>
+              <th rowspan="2" class="centro" title="Semana en que empieza">Inicio</th>
+              <th rowspan="2" class="centro" title="Duración en semanas">Sem.</th>
+              @for (m of meses; track m.numero) {
+                <th colspan="4" class="mes">MES {{ m.numero }}<small>{{ m.etiqueta }}</small></th>
+              }
+            </tr>
+            <tr>
+              @for (s of semanas; track s) {
+                <th class="sem" [class.sem--mes]="inicioDeMes(s)">{{ semanaDelMes(s) }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of capitulos; track c.grupo) {
+              <tr class="cap">
+                <td class="fija fija--cod">{{ c.codigo }}</td>
+                <td class="fija fija--nom">
+                  <button type="button" class="crono-plegar" (click)="alternar(c)" [attr.aria-expanded]="abiertos.has(c.grupo)"
+                          [title]="abiertos.has(c.grupo) ? 'Ocultar rubros' : 'Ver rubros (' + c.rubros.length + ')'">
+                    <mat-icon>{{ abiertos.has(c.grupo) ? 'expand_more' : 'chevron_right' }}</mat-icon>
+                  </button>
+                  <span class="crono-nombre" [title]="c.sistema">{{ c.nombre }}</span>
+                </td>
+                <td class="num" [title]="exacto(c.monto, '$ ')">{{ c.monto | montoCorto:'$ ' }}</td>
+                <td class="centro">
+                  @if (editable) {
+                    <input class="crono-input" type="number" min="1" step="1" [ngModel]="c.inicio" (ngModelChange)="cambiar(c, 'inicio', $event)" [attr.aria-label]="'Semana de inicio de ' + c.nombre" />
+                  } @else { {{ c.inicio }} }
+                </td>
+                <td class="centro">
+                  @if (editable) {
+                    <input class="crono-input" type="number" min="1" step="1" [ngModel]="c.duracion" (ngModelChange)="cambiar(c, 'duracion', $event)" [attr.aria-label]="'Semanas que dura ' + c.nombre" />
+                  } @else { {{ c.duracion }} }
+                </td>
+                @for (s of semanas; track s) {
+                  <td class="sem" [class.sem--mes]="inicioDeMes(s)" [class.sem--activa]="activa(c, s)" [class.sem--clic]="editable"
+                      [title]="tituloCelda(c, s)" (click)="empezarEn(c, s)"></td>
+                }
+              </tr>
+              @if (abiertos.has(c.grupo)) {
+                @for (r of c.rubros; track $index) {
+                  <tr class="rub">
+                    <td class="fija fija--cod"></td>
+                    <td class="fija fija--nom"><span class="crono-nombre">{{ r.codigo }} · {{ r.descripcion }}</span></td>
+                    <td class="num" [title]="exacto(r.total, '$ ')">{{ r.total | montoCorto:'$ ' }}</td>
+                    <td></td><td></td>
+                    @for (s of semanas; track s) {
+                      <td class="sem" [class.sem--mes]="inicioDeMes(s)" [class.sem--rubro]="activa(c, s)"></td>
+                    }
+                  </tr>
+                }
+              }
+            }
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colspan="2" class="fija fija--pie">Costos directos</td>
+              <td class="num" [title]="exacto(directoTotal, '$ ')">{{ directoTotal | montoCorto:'$ ' }}</td><td colspan="2"></td>
+              @for (m of meses; track m.numero) { <td colspan="4" class="num mes-val" [title]="exacto(m.directo, '$ ')">{{ m.directo ? (m.directo | montoCorto:'$ ') : '—' }}</td> }
+            </tr>
+            <tr>
+              <td colspan="2" class="fija fija--pie">Costos indirectos ({{ pctIndirecto | number:'1.0-2' }} %)</td>
+              <td class="num" [title]="exacto(indirectoTotal, '$ ')">{{ indirectoTotal | montoCorto:'$ ' }}</td><td colspan="2"></td>
+              @for (m of meses; track m.numero) { <td colspan="4" class="num mes-val" [title]="exacto(m.indirecto, '$ ')">{{ m.indirecto ? (m.indirecto | montoCorto:'$ ') : '—' }}</td> }
+            </tr>
+            <tr class="pie-fuerte">
+              <td colspan="2" class="fija fija--pie">Total directos + indirectos</td>
+              <td class="num" [title]="exacto(granTotal, '$ ')">{{ granTotal | montoCorto:'$ ' }}</td><td colspan="2"></td>
+              @for (m of meses; track m.numero) { <td colspan="4" class="num mes-val" [title]="exacto(m.total, '$ ')">{{ m.total ? (m.total | montoCorto:'$ ') : '—' }}</td> }
+            </tr>
+            <tr>
+              <td colspan="2" class="fija fija--pie">Porcentaje parcial</td>
+              <td class="num">100 %</td><td colspan="2"></td>
+              @for (m of meses; track m.numero) { <td colspan="4" class="num mes-val">{{ m.pctParcial | number:'1.2-2' }} %</td> }
+            </tr>
+            <tr>
+              <td colspan="2" class="fija fija--pie">Flujo acumulado</td>
+              <td></td><td colspan="2"></td>
+              @for (m of meses; track m.numero) { <td colspan="4" class="num mes-val" [title]="exacto(m.acumulado, '$ ')">{{ m.acumulado | montoCorto:'$ ' }}</td> }
+            </tr>
+            <tr class="pie-fuerte">
+              <td colspan="2" class="fija fija--pie">Porcentaje acumulado</td>
+              <td></td><td colspan="2"></td>
+              @for (m of meses; track m.numero) {
+                <td colspan="4" class="num mes-val">
+                  <span class="crono-acum"><i [style.width.%]="m.pctAcumulado"></i></span>{{ m.pctAcumulado | number:'1.2-2' }} %
+                </td>
+              }
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+  }
+</div>

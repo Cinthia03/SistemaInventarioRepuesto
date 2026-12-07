@@ -61,16 +61,48 @@
             @if (abierto === m.codigo) {
               <div class="submenu" (click)="$event.stopPropagation()">
                 <span class="submenu__titulo">{{ m.nombre }}</span>
-                @for (o of m.opciones; track o.codigo) {
-                  <a class="submenu__opcion" [routerLink]="o.ruta" routerLinkActive="submenu__opcion--activa">
-                    <span class="submenu__icono"><mat-icon>{{ o.icono }}</mat-icon></span>
-                    <span class="submenu__textos">
-                      <span class="submenu__nombre">{{ o.nombre }}</span>
-                      @if (o.descripcion) {
-                        <span class="submenu__desc">{{ o.descripcion }}</span>
-                      }
-                    </span>
-                  </a>
+                @for (e of entradas(m); track e.codigo) {
+                  @if (e.opcion; as op) {
+                    <a class="submenu__opcion" [routerLink]="op.ruta" routerLinkActive="submenu__opcion--activa">
+                      <span class="submenu__icono"><mat-icon>{{ op.icono }}</mat-icon></span>
+                      <span class="submenu__textos">
+                        <span class="submenu__nombre">{{ op.nombre }}</span>
+                        @if (op.descripcion) {
+                          <span class="submenu__desc">{{ op.descripcion }}</span>
+                        }
+                      </span>
+                    </a>
+                  }
+                  @if (e.grupo; as g) {
+                    <!-- Submenú (ej. Presupuesto: Elaboración, Aprobación, Control, Cierre) -->
+                    <button type="button" class="submenu__opcion submenu__grupo"
+                            [class.submenu__opcion--activa]="grupoActivo(e)"
+                            [attr.aria-expanded]="grupoAbierto === e.codigo"
+                            (click)="alternarGrupo(e.codigo, $event)">
+                      <span class="submenu__icono"><mat-icon>{{ g.icono }}</mat-icon></span>
+                      <span class="submenu__textos">
+                        <span class="submenu__nombre">{{ g.nombre }}</span>
+                        <span class="submenu__desc">{{ g.descripcion }}</span>
+                      </span>
+                      <mat-icon class="submenu__flecha" [class.submenu__flecha--abierta]="grupoAbierto === e.codigo">expand_more</mat-icon>
+                    </button>
+                    @if (grupoAbierto === e.codigo) {
+                      <div class="submenu__hijos">
+                        @for (o of e.opciones; track o.codigo; let i = $index) {
+                          <a class="submenu__hijo" [routerLink]="o.ruta" routerLinkActive="submenu__hijo--activa"
+                             [routerLinkActiveOptions]="{ exact: true }">
+                            <span class="submenu__paso">{{ i + 1 }}</span>
+                            <span class="submenu__textos">
+                              <span class="submenu__nombre">{{ o.nombre }}</span>
+                              @if (o.descripcion) {
+                                <span class="submenu__desc">{{ o.descripcion }}</span>
+                              }
+                            </span>
+                          </a>
+                        }
+                      </div>
+                    }
+                  }
                 }
               </div>
             }

@@ -26,25 +26,33 @@
 
       <!-- DATOS PERSONALES -->
       <section class="panel">
-        <div class="panel__cabecera">
+        <div class="panel__cabecera plegable" role="button" tabindex="0" [class.plegable--abierto]="datosAbierto" [attr.aria-expanded]="datosAbierto"
+             [title]="datosAbierto ? 'Clic para ocultar el formulario' : 'Clic para desplegar el formulario'"
+             (click)="datosAbierto = !datosAbierto" (keydown.enter)="datosAbierto = !datosAbierto">
           <h2 class="panel__titulo"><mat-icon>person</mat-icon> Datos de la cuenta</h2>
+          <span class="plegable__accion">{{ datosAbierto ? 'Ocultar' : 'Desplegar' }}<mat-icon class="plegable__flecha">expand_more</mat-icon></span>
         </div>
+        @if (datosAbierto) {
         <form class="panel__cuerpo form" (ngSubmit)="guardarDatos()">
           <label class="campo">
             <span>Usuario</span>
             <input class="control" [value]="usuario" disabled />
+            <small class="leyenda">Su nombre de inicio de sesión. No se puede cambiar.</small>
           </label>
           <label class="campo">
             <span>Nombre completo</span>
             <input class="control" name="nombre" [(ngModel)]="nombre" maxlength="120" />
+            <small class="leyenda">Así aparecerá su nombre en el sistema.</small>
           </label>
           <label class="campo">
             <span>Empresa</span>
             <input class="control" [value]="empresa" disabled />
+            <small class="leyenda">Empresa a la que pertenece su cuenta.</small>
           </label>
           <label class="campo">
             <span>Rol</span>
             <input class="control" [value]="rol?.nombre || codigoRol" disabled />
+            <small class="leyenda">Lo asigna el administrador y define sus permisos.</small>
           </label>
           @if (rol?.descripcion) { <p class="ayuda">{{ rol?.descripcion }}</p> }
           <div class="form__acciones">
@@ -53,24 +61,33 @@
             </button>
           </div>
         </form>
+        }
       </section>
 
       <!-- CONTRASEÑA -->
       <section class="panel">
-        <div class="panel__cabecera">
+        <div class="panel__cabecera plegable" role="button" tabindex="0" [class.plegable--abierto]="passAbierto" [attr.aria-expanded]="passAbierto"
+             [title]="passAbierto ? 'Clic para ocultar el formulario' : 'Clic para desplegar el formulario'"
+             (click)="passAbierto = !passAbierto" (keydown.enter)="passAbierto = !passAbierto">
           <h2 class="panel__titulo"><mat-icon>lock</mat-icon> Cambiar contraseña</h2>
-          <button type="button" class="btn-icono" [title]="verPass ? 'Ocultar' : 'Mostrar'" (click)="verPass = !verPass">
-            <mat-icon>{{ verPass ? 'visibility_off' : 'visibility' }}</mat-icon>
-          </button>
+          @if (passAbierto) {
+            <button type="button" class="btn-icono" [title]="verPass ? 'Ocultar contraseñas' : 'Mostrar contraseñas'" (click)="verPass = !verPass; $event.stopPropagation()">
+              <mat-icon>{{ verPass ? 'visibility_off' : 'visibility' }}</mat-icon>
+            </button>
+          }
+          <span class="plegable__accion">{{ passAbierto ? 'Ocultar' : 'Desplegar' }}<mat-icon class="plegable__flecha">expand_more</mat-icon></span>
         </div>
+        @if (passAbierto) {
         <form class="panel__cuerpo form" (ngSubmit)="cambiarPassword()" autocomplete="off">
           <label class="campo">
             <span>Contraseña actual</span>
             <input class="control" [type]="verPass ? 'text' : 'password'" name="actual" [(ngModel)]="pass.actual" autocomplete="current-password" />
+            <small class="leyenda">Por seguridad, confirme la contraseña que usa hoy.</small>
           </label>
           <label class="campo">
             <span>Nueva contraseña</span>
             <input class="control" [type]="verPass ? 'text' : 'password'" name="nueva" [(ngModel)]="pass.nueva" autocomplete="new-password" />
+            <small class="leyenda">Mínimo 6 caracteres.</small>
           </label>
           @if (pass.nueva) {
             <div class="fuerza" [attr.data-nivel]="fuerza">
@@ -81,6 +98,7 @@
           <label class="campo">
             <span>Confirmar nueva contraseña</span>
             <input class="control" [type]="verPass ? 'text' : 'password'" name="confirmar" [(ngModel)]="pass.confirmar" autocomplete="new-password" />
+            <small class="leyenda">Repita la nueva contraseña exactamente igual.</small>
           </label>
           <p class="ayuda">Mínimo 6 caracteres. Se recomienda combinar mayúsculas, números y símbolos.</p>
           <div class="form__acciones">
@@ -89,6 +107,7 @@
             </button>
           </div>
         </form>
+        }
       </section>
 
       <!-- ACCESOS -->

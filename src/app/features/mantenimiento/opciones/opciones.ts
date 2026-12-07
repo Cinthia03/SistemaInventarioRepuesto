@@ -10,8 +10,18 @@ import { CODIGOS_SISTEMA, MODULOS_MENU, OPCIONES_ADMIN } from '../../../core/men
 import { PaginadorComponent } from '../../../shared/components/paginador/paginador';
 import { Paginacion } from '../../../shared/components/paginador/paginacion';
 import { NotificacionService } from '../../../core/services/notificacion.service';
+import { aSlug, codigoUnico } from '../../../shared/utilidades/codigos';
 
 type FormOpcion = Omit<Opcion, 'id'>;
+
+/** Prefijo del código de opción según el módulo del menú (igual que las opciones del sistema). */
+const PREFIJO_MODULO: Record<string, string> = {
+  INICIO: 'INICIO',
+  MANTENIMIENTO: 'MANT',
+  PARAMETRIZACION: 'PARAM',
+  PROCESOS: 'PROC',
+  REPORTES: 'REP'
+};
 
 /** Íconos sugeridos (Material Icons) para elegir rápido. */
 const ICONOS_SUGERIDOS = [
@@ -52,6 +62,8 @@ export class OpcionesComponent implements OnInit {
 
   form: FormOpcion = this.vacio();
   editandoId: number | null = null;
+  /** Formulario desplegable: oculto al entrar; se abre al hacer clic en su cabecera o al editar. */
+  formAbierto = false;
 
   async ngOnInit() {
     await this.cargar();
@@ -64,6 +76,18 @@ export class OpcionesComponent implements OnInit {
 
   get editandoSistema(): boolean {
     return !!this.editandoId && this.esSistema(this.form);
+  }
+
+  /**
+   * Código de la opción: lo genera el sistema con el prefijo del módulo y el nombre
+   * (ej. Procesos + "Compras" → PROC_COMPRAS). Al editar se conserva el código original.
+   */
+  get codigoPrevio(): string {
+    if (this.editandoId) return this.form.codigo;
+    const nombre = aSlug(this.form.nombre, 30).toUpperCase();
+    if (!nombre) return '';
+    const prefijo = PREFIJO_MODULO[this.form.modulo] ?? aSlug(this.form.modulo, 8).toUpperCase();
+    return codigoUnico(`${prefijo}_${nombre}`, this.opciones.map(o => o.codigo), 40);
   }
 
   nombreModulo(codigo: string): string {
@@ -92,12 +116,24 @@ export class OpcionesComponent implements OnInit {
     }
   }
 
+  alternarForm() {
+    if (this.formAbierto && this.editandoId) this.nuevo();   // cerrar cancela la edición
+    else this.formAbierto = !this.formAbierto;
+  }
+
+  private irAlFormulario() {
+    setTimeout(() => document.querySelector('.form-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
+
   nuevo(limpiarMensaje = true) {
+    this.formAbierto = false;
     this.editandoId = null;
     this.form = this.vacio();
   }
 
   editar(o: Opcion) {
+    this.formAbierto = true;
+    this.irAlFormulario();
     this.editandoId = o.id;
     const { id, ...resto } = o;
     this.form = { ...resto, icono: resto.icono || '' };
@@ -106,13 +142,13 @@ export class OpcionesComponent implements OnInit {
   async guardar() {
     try {
       const f = this.form;
-      f.codigo = (f.codigo || '').trim().toUpperCase().replace(/\s+/g, '_');
       f.nombre = (f.nombre || '').trim();
+      f.codigo = this.codigoPrevio;
       f.ruta = (f.ruta || '').trim();
       if (f.ruta && !f.ruta.startsWith('/')) f.ruta = '/' + f.ruta;
 
       if (!f.codigo || !f.nombre || !f.modulo || !f.ruta) {
-        this.mostrar('advertencia', 'Complete código, nombre, módulo y ruta.');
+        this.mostrar('advertencia', 'Complete nombre, módulo y ruta.');
         return;
       }
       if (this.editandoId && OPCIONES_ADMIN.includes(f.codigo) && !f.activo) {
@@ -132,11 +168,10 @@ export class OpcionesComponent implements OnInit {
         this.auditoria.registrar('EDITAR', 'OPCIONES', `Opción ${f.codigo} (${f.nombre})`);
         this.mostrar('ok', 'Opción actualizada.');
       } else {
-        if (this.opciones.some(o => o.codigo === f.codigo)) { this.mostrar('advertencia', `El código "${f.codigo}" ya existe.`); return; }
         const { error } = await this.seguridad.crearOpcion(datos);
         if (error) { this.mostrar('error', 'No se pudo crear: ' + error.message); return; }
         this.auditoria.registrar('CREAR', 'OPCIONES', `Opción ${f.codigo} → ${f.ruta}`);
-        this.mostrar('ok', 'Opción creada. Asígnela a los roles en Parametrización > Opciones x Rol.');
+        this.mostrar('ok', `Opción creada con el código "${f.codigo}". Asígnela a los roles en Parametrización > Opciones x Rol.`);
       }
       this.nuevo(false);
       await this.cargar();

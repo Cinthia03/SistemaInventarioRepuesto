@@ -12,7 +12,7 @@
   --color-hidraulico-suave:  #436a721f;
 
   --color-electrico:         var(--jk-electrico);
-  --color-electrico-suave:   #9a73291f;
+  --color-electrico-suave:   #5e4b7a1f;
 
   --color-bg:                var(--jk-bg);
   --color-card:              var(--jk-card);
@@ -305,19 +305,19 @@
 /* COLORES POR TIPO */
 .obraGris   .card-header { background: var(--color-gris); }
 .obraGris   .stock-bar-fill { background: var(--color-gris); }
-.obraGris   .btn-calc:hover { color: var(--color-card); background: var(--color-gris); }
+.obraGris   .btn-calc:hover { color: var(--color-gris); background: var(--color-gris-suave); }
 
 .acabados   .card-header { background: var(--color-acabados); }
 .acabados   .stock-bar-fill { background: var(--color-acabados); }
-.acabados   .btn-calc:hover { color: var(--color-card); background: var(--color-acabados); }
+.acabados   .btn-calc:hover { color: var(--color-acabados); background: var(--color-acabados-suave); }
 
 .hidraulico .card-header { background: var(--color-hidraulico); }
 .hidraulico .stock-bar-fill { background: var(--color-hidraulico); }
-.hidraulico .btn-calc:hover { color: var(--color-card); background: var(--color-hidraulico); }
+.hidraulico .btn-calc:hover { color: var(--color-hidraulico); background: var(--color-hidraulico-suave); }
 
 .electrico  .card-header { background: var(--color-electrico); }
 .electrico  .stock-bar-fill { background: var(--color-electrico); }
-.electrico  .btn-calc:hover { color: var(--color-card); background: var(--color-electrico); }
+.electrico  .btn-calc:hover { color: var(--color-electrico); background: var(--color-electrico-suave); }
 
 .bottom-row {
   display: grid;

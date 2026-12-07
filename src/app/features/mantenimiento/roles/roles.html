@@ -22,38 +22,42 @@
       La tabla de roles aún no existe. Ejecute <code>sql/MENU_ROLES_PERMISOS.sql</code> en Supabase.
     </div>
   } @else {
-    <div class="layout-2" [class.layout-2--completo]="soloLectura">
+    <div class="layout-2" [class.layout-2--completo]="soloLectura || !formAbierto">
 
       @if (!soloLectura) {
         <section class="panel form-panel">
-          <div class="panel__cabecera">
+          <div class="panel__cabecera plegable" role="button" tabindex="0" [class.plegable--abierto]="formAbierto" [attr.aria-expanded]="formAbierto"
+             [title]="formAbierto ? 'Clic para ocultar el formulario' : 'Clic para desplegar el formulario'"
+             (click)="alternarForm()" (keydown.enter)="alternarForm()">
             <h2 class="panel__titulo">
               <mat-icon>{{ editandoId ? 'edit' : 'add_moderator' }}</mat-icon>
               {{ editandoId ? 'Editar rol' : 'Nuevo rol' }}
             </h2>
+            <span class="plegable__accion">{{ formAbierto ? 'Ocultar' : 'Desplegar' }}<mat-icon class="plegable__flecha">expand_more</mat-icon></span>
           </div>
+          @if (formAbierto) {
           <form class="panel__cuerpo form" (ngSubmit)="guardar()" autocomplete="off">
-            <label class="campo">
-              <span>Código</span>
-              <input class="control" name="codigo" [(ngModel)]="form.codigo" [disabled]="!!editandoId" maxlength="30" placeholder="ej. bodeguero" />
-            </label>
-            @if (!editandoId) {
-              <p class="ayuda">Es el valor que se guarda en el usuario. No se puede cambiar después.</p>
-            }
             <label class="campo">
               <span>Nombre</span>
               <input class="control" name="nombre" [(ngModel)]="form.nombre" maxlength="60" placeholder="ej. Bodeguero" />
+              <small class="leyenda">Nombre del rol tal como se mostrará en el sistema.</small>
+              @if (codigoPrevio) {
+                <small class="leyenda leyenda--codigo">{{ editandoId ? 'Código del rol' : 'Código que se asignará automáticamente' }}: <code>{{ codigoPrevio }}</code></small>
+              }
             </label>
             <label class="campo">
               <span>Descripción</span>
-              <textarea class="control" name="descripcion" rows="3" [(ngModel)]="form.descripcion"></textarea>
+              <textarea class="control" name="descripcion" rows="3" placeholder="ej. Registra ingresos y salidas de bodega" [(ngModel)]="form.descripcion"></textarea>
+              <small class="leyenda">Opcional: describa brevemente las funciones de este rol.</small>
             </label>
             <label class="check">
               <input type="checkbox" name="solo_lectura" [(ngModel)]="form.solo_lectura" /> Solo lectura (no crea, edita ni elimina)
             </label>
+            <small class="leyenda">Los usuarios con este rol podrán consultar, pero no modificar información.</small>
             <label class="check">
               <input type="checkbox" name="activo" [(ngModel)]="form.activo" /> Rol activo
             </label>
+            <small class="leyenda">Un rol inactivo no se puede asignar a usuarios.</small>
             <div class="form__acciones">
               @if (editandoId) {
                 <button type="button" class="btn btn--claro" (click)="nuevo()">Cancelar</button>
@@ -63,6 +67,7 @@
               </button>
             </div>
           </form>
+          }
         </section>
       }
 
@@ -84,7 +89,6 @@
             <table class="tabla">
               <thead>
                 <tr>
-                  <th>Código</th>
                   <th>Nombre</th>
                   <th>Acceso</th>
                   <th class="num">Usuarios</th>
@@ -96,7 +100,6 @@
               <tbody>
                 @for (r of pag.aplicar(filtrados); track r.id) {
                   <tr [class.fila--editando]="r.id === editandoId">
-                    <td class="codigo">{{ r.codigo }}</td>
                     <td>
                       <span class="fuerte">{{ r.nombre }}</span>
                       @if (r.descripcion) { <div class="sub">{{ r.descripcion }}</div> }
@@ -116,9 +119,9 @@
                     <td class="acciones td-acciones">
                       <a class="btn-icono" title="Configurar opciones del rol" routerLink="/parametrizacion/opciones-rol" [queryParams]="{ rol: r.codigo }"><mat-icon>rule</mat-icon></a>
                       <button type="button" class="btn-icono" title="Editar" (click)="editar(r)"><mat-icon>edit</mat-icon></button>
-                      @if (!esAdmin(r)) {
-                        <button type="button" class="btn-icono btn-icono--peligro" title="Eliminar" (click)="eliminar(r)"><mat-icon>delete</mat-icon></button>
-                      }
+                      <button type="button" class="btn-icono btn-icono--peligro" [class.btn-icono--protegido]="esAdmin(r)"
+                              [title]="esAdmin(r) ? 'El rol Administrador está protegido: no se puede eliminar' : 'Eliminar'"
+                              (click)="eliminar(r)"><mat-icon>delete</mat-icon></button>
                     </td>
                   </tr>
                 }

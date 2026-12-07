@@ -13,7 +13,24 @@ export interface OpcionMenu {
   icono: string;
   descripcion?: string;
   rutas: string[];
+  /** Opciones con el mismo grupo se muestran juntas como submenú (ej. fases del presupuesto). */
+  grupo?: string;
 }
+
+export interface GrupoMenu {
+  nombre: string;
+  icono: string;
+  descripcion: string;
+}
+
+/** Submenús dentro de un módulo. */
+export const GRUPOS_MENU: Record<string, GrupoMenu> = {
+  PRESUPUESTO: {
+    nombre: 'Presupuesto',
+    icono: 'request_quote',
+    descripcion: 'Elaboración, aprobación, control y cierre'
+  }
+};
 
 export interface ModuloMenu {
   codigo: string;
@@ -81,9 +98,26 @@ export const MENU: ModuloMenu[] = [
         rutas: ['/calculo', '/obra-gris', '/obra-de-acabados', '/sistema-hidraulico-sanitario',
                 '/sistema-instalaciones-electricas', '/calculo-apu-component']
       },
+      // ── Presupuesto: ciclo completo de gestión (submenú)
       {
-        codigo: 'PROC_PRESUPUESTO', nombre: 'Presupuesto', ruta: '/presupuesto', icono: 'request_quote',
-        descripcion: 'Elaboración y control de presupuestos de obra', rutas: ['/presupuesto']
+        codigo: 'PROC_PRESUPUESTO', nombre: 'Elaboración', ruta: '/presupuesto', icono: 'edit_note', grupo: 'PRESUPUESTO',
+        descripcion: 'Armar el presupuesto con rubros, APU y cantidades', rutas: ['/presupuesto']
+      },
+      {
+        codigo: 'PROC_PRES_CRONOGRAMA', nombre: 'Cronograma valorado', ruta: '/presupuesto/cronograma', icono: 'calendar_month', grupo: 'PRESUPUESTO',
+        descripcion: 'Programación semanal de los capítulos y flujo de dinero por mes', rutas: ['/presupuesto/cronograma']
+      },
+      {
+        codigo: 'PROC_PRES_APROBACION', nombre: 'Aprobación', ruta: '/presupuesto/aprobacion', icono: 'task_alt', grupo: 'PRESUPUESTO',
+        descripcion: 'Revisar, aprobar o rechazar presupuestos', rutas: ['/presupuesto/aprobacion']
+      },
+      {
+        codigo: 'PROC_PRES_CONTROL', nombre: 'Control', ruta: '/presupuesto/control', icono: 'monitoring', grupo: 'PRESUPUESTO',
+        descripcion: 'Avance físico, costo real y desvíos de la obra', rutas: ['/presupuesto/control']
+      },
+      {
+        codigo: 'PROC_PRES_CIERRE', nombre: 'Cierre', ruta: '/presupuesto/cierre', icono: 'assignment_turned_in', grupo: 'PRESUPUESTO',
+        descripcion: 'Recepción de obra y liquidación final', rutas: ['/presupuesto/cierre']
       },
       {
         codigo: 'PROC_PREDICTIVO', nombre: 'Modelos predictivos', ruta: '/modelos-predictivos', icono: 'query_stats',
@@ -118,10 +152,16 @@ export const TODAS_LAS_OPCIONES: OpcionMenu[] = MENU.flatMap(m => m.opciones);
 /** Devuelve el código de opción al que pertenece una URL (o null si es libre). */
 export function opcionDeRuta(url: string): string | null {
   const limpia = url.split('?')[0].split('#')[0];
+  // Gana la ruta más específica: /presupuesto/control es "Control", no "Elaboración"
+  let mejor: { codigo: string; largo: number } | null = null;
   for (const op of TODAS_LAS_OPCIONES) {
-    if (op.rutas.some(r => limpia === r || limpia.startsWith(r + '/'))) return op.codigo;
+    for (const r of op.rutas) {
+      if ((limpia === r || limpia.startsWith(r + '/')) && (!mejor || r.length > mejor.largo)) {
+        mejor = { codigo: op.codigo, largo: r.length };
+      }
+    }
   }
-  return null;
+  return mejor?.codigo ?? null;
 }
 
 /** Roles que siempre conservan acceso a la administración (evita quedar bloqueado). */

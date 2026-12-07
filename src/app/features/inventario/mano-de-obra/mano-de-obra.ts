@@ -39,6 +39,13 @@ export class ManoDeObra implements AfterViewInit {
   manoObra: ManoObra[] = [];
   filtroTexto = "";
   modoEdicion = false;
+  /** Formulario desplegable: oculto al entrar; se abre al hacer clic en su cabecera o al editar. */
+  formAbierto = false;
+
+  alternarForm() {
+    if (this.formAbierto && this.modoEdicion) this.nuevoRegistro();   // cerrar cancela la edición
+    this.formAbierto = !this.formAbierto;
+  }
   codigoEditar:string|null = null;
   filaActualizada:string|null = null;
 
@@ -195,6 +202,8 @@ export class ManoDeObra implements AfterViewInit {
   }
 
   editar(item:ManoObra){
+    this.formAbierto = true;
+    setTimeout(() => document.querySelector('.form-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     this.modoEdicion=true;
     this.codigoEditar=item.codigo;
     this.form.patchValue(item);
@@ -207,4 +216,4 @@ export class ManoDeObra implements AfterViewInit {
     });
   }
 
-}
+}

@@ -31,12 +31,16 @@
     <div class="field-label">
       <mat-icon>category</mat-icon> Categoría del Sistema
     </div>
-    <input 
-      type="text" 
-      class="input-proyecto input-readonly" 
-      [value]="categoriaTitulo || 'OBRA GRIS'" 
-      readonly 
-    />
+    <div class="campo-bloqueado" title="Campo bloqueado: lo define el módulo en el que está trabajando">
+      <input 
+        type="text" 
+        class="input-proyecto input-readonly" 
+        [value]="categoriaTitulo || 'OBRA GRIS'" 
+        disabled
+        aria-readonly="true"
+      />
+    </div>
+    <small class="leyenda">Bloqueado: el sistema lo asigna según el módulo en el que está trabajando.</small>
 
     <div class="grid-rubro-campos">
       <div>
@@ -44,40 +48,30 @@
           <mat-icon>folder</mat-icon> Subcategoría
         </div>
         <select 
-          class="select-rubro" 
-          [(ngModel)]="subcategoriaId" 
-          (change)="generarSiguienteCodigoRubro()">
-          <option value="">-- Seleccionar Subcategoría --</option>
-          <option *ngFor="let sub of subcategoriasList" [value]="sub.id">
+          class="select-rubro select-rubro--combo" 
+          [ngModel]="subcategoriaId" 
+          (ngModelChange)="subcategoriaId = $event; generarSiguienteCodigoRubro()">
+          <option [ngValue]="null" disabled>-- Seleccione una subcategoría --</option>
+          <option *ngFor="let sub of subcategoriasList" [ngValue]="sub.id">
             {{ sub.nombre }}
           </option>
         </select>
+        <small class="leyenda">Al elegirla, el sistema asigna el código del rubro.</small>
+        <small class="leyenda leyenda--codigo" *ngIf="rubroCodigo">Código asignado: <code>{{ rubroCodigo }}</code></small>
       </div>
 
       <div>
         <div class="field-label">
-          <mat-icon>pin</mat-icon> Código de Rubro (Autogenerado)
+          <mat-icon>construction</mat-icon> Nombre / Descripción del Rubro
         </div>
         <input 
           type="text" 
-          class="input-proyecto input-readonly" 
-          [(ngModel)]="rubroCodigo" 
-          placeholder="Ej: 1.1.05"
-          readonly 
+          class="input-proyecto" 
+          [(ngModel)]="rubroDescripcion" 
+          placeholder="Ej: Excavación manual para cimientos..." 
         />
+        <small class="leyenda">Nombre del trabajo; así aparecerá en el presupuesto.</small>
       </div>
-    </div>
-
-    <div style="margin-top: 16px;">
-      <div class="field-label">
-        <mat-icon>construction</mat-icon> Nombre / Descripción del Rubro
-      </div>
-      <input 
-        type="text" 
-        class="input-proyecto" 
-        [(ngModel)]="rubroDescripcion" 
-        placeholder="Ej: Excavación manual para cimientos..." 
-      />
     </div>
   </section>
 
@@ -93,6 +87,7 @@
       <span class="seccion-header__letra">M</span>
       <h2 class="seccion-header__titulo">Equipos y Herramientas</h2>
     </div>
+    <small class="leyenda leyenda--seccion">Busque el equipo por nombre, indique cuántos se usan (Cantidad) y las horas de uso por unidad de rubro (Rendimiento).</small>
     <div class="tabla-responsive">
       <table class="tabla-apu">
         <thead>
@@ -142,7 +137,7 @@
               </span>
             </td>
             <td>
-              <input type="number" class="input-numero input-numero--sm" [(ngModel)]="item.cantidad" (ngModelChange)="validarStock(item)" min="0" step="any" />
+              <input type="number" class="input-numero input-numero--sm" [(ngModel)]="item.cantidad" title="Cantidad" (ngModelChange)="validarStock(item)" min="0" step="any" />
             </td>
             <td>
               <input 
@@ -161,7 +156,7 @@
               />
             </td>
             <td>
-              <input type="number" class="input-numero input-numero--sm" [(ngModel)]="item.rendimiento" (ngModelChange)="calcularTodo()" min="0" step="any" />
+              <input type="number" class="input-numero input-numero--sm" [(ngModel)]="item.rendimiento" title="Horas por unidad de rubro" (ngModelChange)="calcularTodo()" min="0" step="any" />
             </td>
             <td class="td-valor td-costo">$ {{ (item.costo || 0) | number:'1.2-2' }}</td>
             <td class="text-center">
@@ -190,6 +185,7 @@
       <span class="seccion-header__letra">N</span>
       <h2 class="seccion-header__titulo">Mano de Obra</h2>
     </div>
+    <small class="leyenda leyenda--seccion">Busque el cargo, indique cuántas personas trabajan (Cantidad) y las horas por unidad de rubro (Rendimiento).</small>
     <div class="tabla-responsive">
       <table class="tabla-apu">
         <thead>
@@ -232,7 +228,7 @@
               </div>
             </td>
             <td>
-              <input type="number" class="input-numero input-numero--sm" [(ngModel)]="item.cantidad" (ngModelChange)="calcularTodo()" min="1" step="any" />
+              <input type="number" class="input-numero input-numero--sm" [(ngModel)]="item.cantidad" title="Cantidad" (ngModelChange)="calcularTodo()" min="1" step="any" />
             </td>
             <td>
               <input 
@@ -251,7 +247,7 @@
               />
             </td>
             <td>
-              <input type="number" class="input-numero input-numero--sm" [(ngModel)]="item.rendimiento" (ngModelChange)="calcularTodo()" min="0" step="any" />
+              <input type="number" class="input-numero input-numero--sm" [(ngModel)]="item.rendimiento" title="Horas por unidad de rubro" (ngModelChange)="calcularTodo()" min="0" step="any" />
             </td>
             <td class="td-valor td-costo">$ {{ (item.costo || 0) | number:'1.2-2' }}</td>
             <td class="text-center">
@@ -280,6 +276,7 @@
       <span class="seccion-header__letra">O</span>
       <h2 class="seccion-header__titulo">Materiales</h2>
     </div>
+    <small class="leyenda leyenda--seccion">Busque el material e indique la cantidad que consume una unidad del rubro.</small>
     <div class="tabla-responsive">
       <table class="tabla-apu">
         <thead>
@@ -329,7 +326,7 @@
             </td>
             <td class="text-center">{{ item.unidad || '—' }}</td>
             <td>
-              <input type="number" class="input-numero input-numero--sm" [(ngModel)]="item.cantidad" (ngModelChange)="validarStockMat(item)" min="0" step="any" />
+              <input type="number" class="input-numero input-numero--sm" [(ngModel)]="item.cantidad" title="Cantidad" (ngModelChange)="validarStockMat(item)" min="0" step="any" />
             </td>
             <td>
               <input 
@@ -366,6 +363,7 @@
       <span class="seccion-header__letra">P</span>
       <h2 class="seccion-header__titulo">Transporte</h2>
     </div>
+    <small class="leyenda leyenda--seccion">Seleccione el transporte e indique la distancia o cantidad a trasladar.</small>
     <div class="tabla-responsive">
       <table class="tabla-apu">
         <thead>
@@ -417,7 +415,7 @@
               />
             </td>
             <td>
-              <input type="number" class="input-numero input-numero--sm" [(ngModel)]="item.cantidad" (ngModelChange)="validarStockTransporte(item)" min="0" step="any" />
+              <input type="number" class="input-numero input-numero--sm" [(ngModel)]="item.cantidad" title="Cantidad" (ngModelChange)="validarStockTransporte(item)" min="0" step="any" />
             </td>
             <td class="td-valor td-costo">$ {{ (item.costo || 0) | number:'1.2-2' }}</td>
             <td class="text-center">

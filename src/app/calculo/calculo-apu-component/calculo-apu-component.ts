@@ -659,8 +659,13 @@ export class CalculoApuComponent implements OnInit {
       return;
     }
 
-    if (!this.rubroCodigo || !this.rubroDescripcion) {
-      this.mostrarError('Debe ingresar el código y la descripción del rubro antes de guardar.');
+    if (!this.rubroCodigo) {
+      this.mostrarError('No se pudo generar el código del rubro. Vuelva a seleccionar la subcategoría.');
+      return;
+    }
+
+    if (!(this.rubroDescripcion || '').trim()) {
+      this.mostrarError('Debe ingresar la descripción del rubro antes de guardar.');
       return;
     }
 

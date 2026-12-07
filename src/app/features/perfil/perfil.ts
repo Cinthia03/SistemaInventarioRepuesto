@@ -28,6 +28,9 @@ export class PerfilComponent implements OnInit {
   readonly usuario = usuarioActual();
   readonly codigoRol = rolActual();
   readonly empresa = empresaActual();
+  /** Formularios desplegables: ocultos al entrar, se abren con clic en su cabecera. */
+  datosAbierto = false;
+  passAbierto = false;
   readonly soloLectura = esSoloLectura();
 
   perfil: (Omit<Usuario, 'password'> & { created_at?: string }) | null = null;

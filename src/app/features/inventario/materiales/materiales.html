@@ -20,15 +20,19 @@
   </div>
 
   <div class="inner">
-    <div class="layout-grid">
+    <div class="layout-grid" [class.layout-grid--completo]="!formAbierto">
       <div class="form-panel form-panel--materiales">
-        <div class="form-panel__header">
+        <div class="form-panel__header plegable" role="button" tabindex="0" [class.plegable--abierto]="formAbierto" [attr.aria-expanded]="formAbierto"
+             [title]="formAbierto ? 'Clic para ocultar el formulario' : 'Clic para desplegar el formulario'"
+             (click)="alternarForm()" (keydown.enter)="alternarForm()">
           <mat-icon>{{ modoEdicion ? 'edit_note' : 'add_box' }}</mat-icon>
           <h3 class="form-panel__titulo">
             {{ modoEdicion ? 'Modificar Material' : 'Registrar Nuevo Material' }}
           </h3>
+          <span class="plegable__accion">{{ formAbierto ? 'Ocultar' : 'Desplegar' }}<mat-icon class="plegable__flecha">expand_more</mat-icon></span>
         </div>
 
+        @if (formAbierto) {
         <div class="form-panel__body">
           <form [formGroup]="materialForm" (ngSubmit)="guardarMaterial()">
 
@@ -37,6 +41,7 @@
                 <mat-icon>qr_code</mat-icon> Código
               </div>
               <input class="campo-input" matInput formControlName="codigo" readonly>
+              <small class="leyenda">Se genera automáticamente al elegir la categoría.</small>
             </div>
 
             <div class="campo-grupo">
@@ -45,6 +50,7 @@
               </div>
               <input class="campo-input" matInput formControlName="descripcion"
                      placeholder="Nombre del material...">
+              <small class="leyenda">Nombre y especificación del material (ej. Cemento Portland tipo I, 50 kg).</small>
             </div>
 
             <div class="form-grid-2">
@@ -54,6 +60,7 @@
                 </div>
                 <input class="campo-input" matInput formControlName="unidad"
                        placeholder="m³, kg, u...">
+                <small class="leyenda">Unidad en que se compra y se consume.</small>
               </div>
               <div class="campo-grupo">
                 <div class="campo-label">
@@ -61,6 +68,7 @@
                 </div>
                 <input class="campo-input" matInput type="number"
                        formControlName="precio" placeholder="0.00">
+                <small class="leyenda">Costo por unidad, en dólares.</small>
               </div>
             </div>
 
@@ -70,6 +78,7 @@
               </div>
               <input class="campo-input" matInput type="number"
                      formControlName="stock" placeholder="0">
+              <small class="leyenda">Cantidad disponible actualmente en bodega.</small>
             </div>
 
             <div class="campo-grupo">
@@ -97,6 +106,7 @@
                 <option value="PIEZAS SANITARIAS">Piezas Sanitarias</option>
                 <option value="MATERIAL ELECTRICO">Material Eléctrico</option>
               </select>
+              <small class="leyenda">Al elegirla se genera el código del material.</small>
             </div>
 
             <div class="botones-form">
@@ -113,6 +123,7 @@
 
           </form>
         </div>
+        }
       </div>
 
       <!-- TABLA (derecha) -->

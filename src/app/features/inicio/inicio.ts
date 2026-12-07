@@ -34,7 +34,7 @@ const MODULOS: TarjetaModulo[] = [
   },
   {
     codigo: 'PROC_PRESUPUESTO', numero: '03', titulo: 'Control de Presupuestos',
-    descripcion: 'Elabora presupuestos de obra con formato oficial y controla su consumo de materiales.',
+    descripcion: 'Gestiona el ciclo del presupuesto: elaboración, aprobación, control de avance y cierre con liquidación.',
     etiquetas: 'Presupuesto · Control · Costos', ruta: '/presupuesto', icono: 'request_quote',
     imagen: '/imagenes/presupuesto.jpg', clase: 'mod--presupuesto'
   },

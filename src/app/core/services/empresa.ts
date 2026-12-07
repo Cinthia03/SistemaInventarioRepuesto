@@ -25,21 +25,19 @@ export const TABLAS_CON_EMPRESA: ReadonlySet<string> = new Set([
   'categorias',
   'subcategorias',
   'rubros',
-  'apus_rubros',
   'apu_detalles',
   'hidraulico_rubros',
-  'hidraulico_apus_rubros',
   'hidraulico_apu_detalles',
   'electrico_rubros',
-  'electrico_apus_rubros',
   'electrico_apu_detalles',
   'acabados_rubros',
-  'acabados_apus_rubros',
   'acabados_apu_detalles',
   // Presupuestos
   'presupuestos',
   'presupuesto_items',
-  'presupuesto_consumo'
+  'presupuesto_consumo',
+  'presupuesto_avances',
+  'presupuesto_cronograma'
 ]);
 
 const CLAVE = 'empresa';

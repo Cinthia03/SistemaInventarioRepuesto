@@ -127,7 +127,7 @@
             <label>
               <mat-icon>date_range</mat-icon>
               Plazo de la obra
-              <input type="number" min="1" max="36" [ngModel]="meses" (ngModelChange)="cambiarMeses($event)" /> meses
+              <input type="number" min="1" max="36" title="Duración estimada de la obra, de 1 a 36 meses" [ngModel]="meses" (ngModelChange)="cambiarMeses($event)" /> meses
             </label>
             @if (cargandoTendencia) {
               <small>Leyendo historial de precios…</small>
@@ -259,6 +259,7 @@
           <label class="campo-asis">
             <span>Nombre de la propuesta</span>
             <input type="text" [(ngModel)]="personal.nombre" maxlength="40" />
+            <small class="leyenda">Nombre corto para identificar la propuesta.</small>
           </label>
 
           @for (c of componentes; track c.clave) {
@@ -280,10 +281,12 @@
             <label class="campo-asis">
               <span>Indirectos %</span>
               <input type="number" min="0" step="0.5" [(ngModel)]="personal.indirectos" (ngModelChange)="editarPersonal()" />
+              <small class="leyenda">Costos indirectos de esta propuesta.</small>
             </label>
             <label class="campo-asis">
               <span>Imprevistos %</span>
               <input type="number" min="0" step="0.5" [(ngModel)]="personal.imprevistos" (ngModelChange)="editarPersonal()" />
+              <small class="leyenda">Reserva para imprevistos.</small>
             </label>
           </div>
 

@@ -703,3 +703,7 @@ mat-paginator {
 .header-banner.banner--materiales { border-left-color: var(--color-materiales); }
 .header-banner.banner--mano       { border-left-color: var(--color-mano); }
 .header-banner.banner--equipos    { border-left-color: var(--color-equipos); }
+
+/* Formulario plegado: la tabla ocupa todo el ancho */
+.layout-grid--completo { grid-template-columns: 1fr; }
+.layout-grid--completo .form-panel { position: static; }

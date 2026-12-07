@@ -24,8 +24,8 @@
 
   /* Texto */
   --jk-texto:           #23272b;
-  --jk-suave:           #6e6a63;
-  --jk-tenue:           #9c978e;
+  --jk-suave:           #23272b;
+  --jk-tenue:           #23272b;
 
   /* Estados (tonos apagados) */
   --jk-exito:           #4f7449;
@@ -50,7 +50,7 @@
   --jk-obra-gris:       #5f6366;   /* concreto */
   --jk-acabados:        #8a6a3c;   /* arena */
   --jk-hidraulico:      #436a72;   /* petróleo */
-  --jk-electrico:       #9a7329;   /* ocre */
+  --jk-electrico:       #5e4b7a;   /* violeta pizarra (distinto del ocre de Acabados) */
 
   /* Tipografía, radios, sombras */
   --jk-font:            'Inter', 'Segoe UI', system-ui, sans-serif;
@@ -149,3 +149,61 @@ body.modo-solo-lectura .layout-grid {
   app-asistente-presupuesto { display: none !important; }
   html, body, app-root { background: #fff !important; }
 }
+
+/* ── Leyenda de ayuda bajo los campos de los formularios ── */
+.leyenda {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 2px;
+  font-family: var(--jk-font);
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--jk-tenue);
+}
+.leyenda::before {
+  content: 'i';
+  flex-shrink: 0;
+  width: 13px;
+  height: 13px;
+  margin-top: 1px;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  font-size: 9px;
+  font-weight: 700;
+  font-style: italic;
+  line-height: 12px;
+  text-align: center;
+}
+.leyenda--seccion { margin: 10px 16px 4px; font-size: 12px; }
+.check + .leyenda { margin-top: -6px; padding-left: 24px; }
+.leyenda--codigo { color: var(--jk-suave); }
+.leyenda--codigo::before { content: '#'; font-style: normal; border-color: transparent; font-size: 11px; }
+.leyenda--codigo code { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; font-weight: 600; color: var(--jk-texto); background: var(--jk-acento-suave); padding: 0 5px; border-radius: 4px; }
+
+/* ── Formularios desplegables: la cabecera es un botón que muestra / oculta el formulario ── */
+.plegable { cursor: pointer; user-select: none; transition: background 0.15s ease; }
+.plegable * { cursor: pointer; }
+.plegable:hover { background: var(--jk-acento-suave) !important; }
+.plegable:focus-visible { outline: 2px solid var(--jk-acento); outline-offset: -2px; }
+.plegable:not(.plegable--abierto) { border-bottom-color: transparent !important; }
+.plegable__accion {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-family: var(--jk-font);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--jk-suave);
+  white-space: nowrap;
+}
+.plegable__flecha { transition: transform 0.2s ease; font-size: 22px !important; width: 22px !important; height: 22px !important; color: inherit !important; }
+.plegable--abierto .plegable__flecha { transform: rotate(180deg); }
+.plegable--titulo { display: flex; align-items: center; gap: 6px; padding: 8px 10px; margin: 16px 0 8px; border-radius: 8px; border: 1px solid var(--jk-borde); }
+.plegable--titulo.plegable--abierto { border-bottom-color: var(--jk-borde) !important; }

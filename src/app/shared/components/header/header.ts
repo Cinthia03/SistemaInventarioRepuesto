@@ -6,7 +6,15 @@ import { esSoloLectura, rolActual, usuarioActual } from '../../../core/services/
 import { empresaActual, guardarEmpresa } from '../../../core/services/empresa';
 import { PermisosService } from '../../../core/services/permisos.service';
 import { AuditoriaService } from '../../../core/services/auditoria.service';
-import { MENU, ModuloMenu, opcionDeRuta } from '../../../core/menu/menu.config';
+import { GRUPOS_MENU, GrupoMenu, MENU, ModuloMenu, OpcionMenu, opcionDeRuta } from '../../../core/menu/menu.config';
+
+/** Elemento del submenú: una opción suelta o un grupo de opciones (submenú). */
+export interface EntradaMenu {
+  codigo: string;
+  opcion: OpcionMenu | null;     // opción suelta
+  grupo: GrupoMenu | null;       // o grupo con sus opciones
+  opciones: OpcionMenu[];
+}
 
 @Component({
   selector: 'app-header',
@@ -24,6 +32,9 @@ export class HeaderComponent {
   abierto: string | null = null;
   /** Menú móvil desplegado. */
   menuMovil = false;
+  /** Submenú (grupo) desplegado dentro del módulo abierto. */
+  grupoAbierto: string | null = null;
+  private cacheEntradas = new Map<ModuloMenu, EntradaMenu[]>();
   /** Módulo al que pertenece la pantalla actual (para resaltarlo). */
   readonly moduloActivo = signal('');
 
@@ -41,6 +52,38 @@ export class HeaderComponent {
 
   get menu(): ModuloMenu[] {
     return this.permisos.menu();
+  }
+
+  /** Opciones del módulo, agrupando las que pertenecen a un submenú (en la posición de la primera). */
+  entradas(m: ModuloMenu): EntradaMenu[] {
+    const guardadas = this.cacheEntradas.get(m);
+    if (guardadas) return guardadas;
+    const res: EntradaMenu[] = [];
+    const grupos = new Map<string, EntradaMenu>();
+    for (const o of m.opciones) {
+      const g = o.grupo ? GRUPOS_MENU[o.grupo] : undefined;
+      if (!o.grupo || !g) { res.push({ codigo: o.codigo, opcion: o, grupo: null, opciones: [] }); continue; }
+      let entrada = grupos.get(o.grupo);
+      if (!entrada) {
+        entrada = { codigo: o.grupo, opcion: null, grupo: g, opciones: [] };
+        grupos.set(o.grupo, entrada);
+        res.push(entrada);
+      }
+      entrada.opciones.push(o);
+    }
+    this.cacheEntradas = new Map([[m, res]]);
+    return res;
+  }
+
+  alternarGrupo(codigo: string, evento: Event) {
+    evento.stopPropagation();
+    this.grupoAbierto = this.grupoAbierto === codigo ? null : codigo;
+  }
+
+  /** El grupo contiene la pantalla actual (se resalta y se abre solo). */
+  grupoActivo(e: { opciones: OpcionMenu[] }): boolean {
+    const actual = opcionDeRuta(this.router.url);
+    return e.opciones.some(o => o.codigo === actual);
   }
 
   get soloLectura(): boolean {
@@ -71,6 +114,10 @@ export class HeaderComponent {
   alternar(codigo: string, evento: Event) {
     evento.stopPropagation();
     this.abierto = this.abierto === codigo ? null : codigo;
+    // Al abrir un módulo, el submenú de la pantalla actual aparece desplegado
+    const m = this.menu.find(x => x.codigo === this.abierto);
+    const activo = m ? this.entradas(m).find(e => !!e.grupo && this.grupoActivo(e)) : undefined;
+    this.grupoAbierto = activo ? activo.codigo : null;
   }
 
   @HostListener('document:click')
